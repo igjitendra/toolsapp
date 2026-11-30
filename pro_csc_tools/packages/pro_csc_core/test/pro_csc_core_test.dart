@@ -482,9 +482,9 @@ void main() {
     final topBorderPx = fastRendered.getPixel(100, 0);
     expect(topBorderPx.r, lessThan(40));
 
-    // Multi-person uneven counts (2 + 4 + 1 = 7) & skipped (-1) slot.
+    // Multi-person uneven counts (2 + 4 + 1 = 7) & skipped (-1) slot on A4 sheet.
     final mixedPlan = computePrintSheetPlan(
-      paper: printPapers.first, // 4x6 in (8 slots of 35x45mm)
+      paper: printPapers[2], // A4
       orientation: 'auto',
       photoWmm: 35,
       photoHmm: 45,
