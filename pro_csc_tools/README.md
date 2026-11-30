@@ -6,18 +6,18 @@ Cross-platform **ProCscTools** PDF suite & document scanner built in **Dart** an
 
 ```text
 pro_csc_tools/
-├── packages/pro_csc_core/   # Pure Dart core: 30-tool catalog, PDF geometry, workflow engine,
+├── packages/pro_csc_core/   # Pure Dart core: 31-tool catalog, PDF geometry, workflow engine,
 │                            # DOCX/ZIP/QR/Image-to-PDF generators, storage, 3-way Drive sync, unit tests
 ├── lib/
 │   ├── app/                 # Theme (Tangerine / Black Cherry / Cool Blue), MDI icons, UI kit, AppState
 │   ├── engine/              # PdfrxBackend (PDFium across Android/iOS/macOS/Linux) & platform bridges
-│   └── screens/             # Home, Tool runner, Page editors, Scanner, Review, Files, Viewer, Settings
+│   └── screens/             # Home, All Tools, Passport Studio, Tool runner, Page editors, Scanner, Review, Files, Viewer, Settings
 └── assets/                  # Poppins, Caveat, Material Design Icons fonts + DocAligner ONNX model
 ```
 
-## 30 Tools Included
+## 31 Tools Included
 
-- **Capture**: Scan Document (camera on Android/iOS + photo import across all 4 platforms, auto-crop, filters, cleanup/markup, searchable PDF export)
+- **Capture**: Scan Document (camera on Android/iOS + photo import across all 4 platforms, auto-crop, filters, cleanup/markup, searchable PDF export), Passport Photo Print (country size presets, head-guide crop, manual background color + erase/restore brush, studio lighting enhance, Name+DOP strip, 4×6/5×7/A4/A5/Letter print sheet PDF/JPG & KB-targeted form JPG)
 - **Combine & split**: Merge PDFs, Alternate & Mix PDF, Split PDF, Split by Text, Split by Bookmarks, Split in Half, Split by Size, PDF to ZIP
 - **Arrange pages**: Organize Pages, Rotate PDF, Flip PDF, Multiple Pages Per Sheet (2/4/6/9/16-up), Crop & Resize, Remove Blank/Duplicate Pages
 - **Fill & mark up**: Fill & Sign, Add Watermark, Add Page Numbers, Redact PDF, Edit PDF Details, QR Stamp on PDF

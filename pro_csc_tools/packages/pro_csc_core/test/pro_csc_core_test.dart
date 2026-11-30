@@ -358,8 +358,8 @@ void main() {
     expect(crop![2], lessThan(0.95));
   });
 
-  test('tool catalog has 30 tools and workflow chains steps', () async {
-    expect(allTools.length, 30);
+  test('tool catalog has 31 tools and workflow chains steps', () async {
+    expect(allTools.length, 31);
     final backend = _FakeBackend();
     final outs = await runWorkflow(
       backend,
@@ -399,6 +399,51 @@ void main() {
     } finally {
       tmp.deleteSync(recursive: true);
     }
+  });
+  test('passport photo crop, manual bg eraser, target KB, and print sheet PDF/JPG work', () async {
+    final src = _samplePng(w: 400, h: 500);
+    final opts = const PassportEditOptions(
+      widthMm: 35,
+      heightMm: 45,
+      bgColorHex: '#93C5FD',
+      bgStrokes: [
+        BgBrushStroke(erase: true, radius: 0.12, points: [0.1, 0.1, 0.2, 0.2]),
+      ],
+      autoEnhance: true,
+      showNameDate: true,
+      personName: 'Rahul Kumar',
+      photoDate: '30/11/2026',
+    );
+    final rendered = renderPassportPhotoImage(src, opts, targetWidthPx: 413);
+    expect(rendered.width, 413);
+    expect(rendered.height, closeTo(531, 2));
+
+    final smallJpg = encodeSinglePassportJpeg(rendered, maxKb: 20);
+    expect(smallJpg.length, lessThanOrEqualTo(20 * 1024));
+
+    final plan = computePrintSheetPlan(
+      paper: printPapers.first, // 4x6 in
+      orientation: 'auto',
+      photoWmm: 35,
+      photoHmm: 45,
+      gapMm: 3,
+      marginMm: 5,
+      slotCopies: const [0],
+    );
+    expect(plan.maxCapacity, greaterThanOrEqualTo(6));
+
+    final sheetPdf = await buildPassportSheetPdf(
+      slots: [PassportPrintSlot(sourceBytes: src, opts: opts, copies: 6)],
+      paper: printPapers.first,
+    );
+    expect(utf8.decode(sheetPdf.sublist(0, 4)), '%PDF');
+
+    final sheetJpg = buildPassportSheetJpeg(
+      slots: [PassportPrintSlot(sourceBytes: src, opts: opts, copies: 4)],
+      paper: printPapers.first,
+      dpi: 150,
+    );
+    expect(img.decodeJpg(sheetJpg), isNotNull);
   });
 }
 

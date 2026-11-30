@@ -590,6 +590,7 @@ class ToolArtTile extends StatelessWidget {
     final c = PaletteScope.of(context);
     final glyph = switch (id) {
       'scan' => Mdi.cameraOutline,
+      'passportPhoto' => Mdi.imageOutline,
       'merge' => Mdi.plusBoxMultipleOutline,
       'alternate' => Mdi.swapHorizontal,
       'split' || 'splitText' || 'splitBookmarks' || 'splitHalf' || 'splitSize' =>

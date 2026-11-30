@@ -154,6 +154,7 @@ final List<OptDef> cropToolOpts = [
 
 const Set<String> _excludedWorkflowIds = {
   'scan',
+  'passportPhoto',
   'workflow',
   'organize',
   'redact',
@@ -243,6 +244,17 @@ final List<ToolDef> allTools = [
     doing: 'Building PDF',
     input: ToolInputKind.images,
     run: (_, __, ___) async => failUser('Open the scanner from the Scan button.'),
+  ),
+  ToolDef(
+    id: 'passportPhoto',
+    section: 0,
+    title: 'Passport Photo Print',
+    desc:
+        'Crop to passport/visa sizes, edit background & lighting, add Name+DOP stamp, and build a 4×6 or A4 print sheet.',
+    cta: 'Create sheet',
+    doing: 'Building sheet',
+    input: ToolInputKind.images,
+    run: (_, __, ___) async => failUser('Open Passport Photo Print from Tools.'),
   ),
 
   // ── 1: Combine & split ──

@@ -12,6 +12,7 @@ import 'screens/all_tools_screen.dart';
 import 'screens/consent_screen.dart';
 import 'screens/files_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/passport_photo_screen.dart';
 import 'screens/scanner_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/tool_screen.dart';
@@ -110,6 +111,18 @@ class _MainShell extends StatelessWidget {
   void _openTool(BuildContext context, String id, {bool resume = false}) {
     if (id == 'scan') {
       _openScanner(context);
+      return;
+    }
+    if (id == 'passportPhoto') {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PassportPhotoScreen(
+            appState: appState,
+            onOpenViewer: (p, n) => _openViewer(context, p, n),
+            onOpenFiles: () => appState.setTab(AppTab.files),
+          ),
+        ),
+      );
       return;
     }
     Navigator.of(context).push(
