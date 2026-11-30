@@ -6,7 +6,7 @@ Cross-platform **ProCscTools** PDF suite & document scanner built in **Dart** an
 
 ```text
 pro_csc_tools/
-├── packages/pro_csc_core/   # Pure Dart core: 31-tool catalog, PDF geometry, workflow engine,
+├── packages/pro_csc_core/   # Pure Dart core: 32-tool catalog, PDF geometry, workflow engine,
 │                            # DOCX/ZIP/QR/Image-to-PDF generators, storage, 3-way Drive sync, unit tests
 ├── lib/
 │   ├── app/                 # Theme (Tangerine / Black Cherry / Cool Blue), MDI icons, UI kit, AppState
@@ -15,7 +15,7 @@ pro_csc_tools/
 └── assets/                  # Poppins, Caveat, Material Design Icons fonts + DocAligner ONNX model
 ```
 
-## 31 Tools Included
+## 32 Tools Included
 
 - **Capture**: Scan Document (camera on Android/iOS + photo import across all 4 platforms, auto-crop, filters, cleanup/markup, searchable PDF export), Passport Photo Print (country size presets, head-guide crop, manual background color + erase/restore brush, studio lighting enhance, Name+DOP strip, 4×6/5×7/A4/A5/Letter print sheet PDF/JPG & KB-targeted form JPG)
 - **Combine & split**: Merge PDFs, Alternate & Mix PDF, Split PDF, Split by Text, Split by Bookmarks, Split in Half, Split by Size, PDF to ZIP

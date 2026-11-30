@@ -1,5 +1,5 @@
 name: pro_csc_core
-description: Pure Dart core engine, 30-tool catalog, PDF geometry, workflow runner, storage, and Google Drive sync for ProCscTools.
+description: Pure Dart core engine, 32-tool catalog, PDF geometry, workflow runner, storage, and Google Drive sync for ProCscTools.
 version: 3.0.0
 publish_to: none
 

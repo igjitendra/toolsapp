@@ -358,8 +358,20 @@ void main() {
     expect(crop![2], lessThan(0.95));
   });
 
-  test('tool catalog has 31 tools and workflow chains steps', () async {
-    expect(allTools.length, 31);
+  test('tool catalog has 32 tools and workflow chains steps', () async {
+    expect(allTools.length, 32);
+    expect(allTools.map((t) => t.id).toSet().length, 32);
+    expect(toolById('passportPhoto')?.section, 0);
+
+    final stepsCatalog = workflowStepTools();
+    expect(stepsCatalog.map((t) => t.id), isNot(contains('passportPhoto')));
+    expect(stepsCatalog.map((t) => t.id), isNot(contains('scan')));
+    expect(stepsCatalog.map((t) => t.id), isNot(contains('workflow')));
+    expect(
+      stepsCatalog.every((t) => t.input == ToolInputKind.pdf || t.input == ToolInputKind.pdfs),
+      isTrue,
+    );
+
     final backend = _FakeBackend();
     final outs = await runWorkflow(
       backend,
@@ -369,11 +381,24 @@ void main() {
       ],
       const [
         WorkflowStep(id: '1', op: 'merge', opts: {}),
-        WorkflowStep(id: '2', op: 'pageNumbers', opts: {'position': 'center', 'format': 'n'}),
+        WorkflowStep(id: '2', op: 'crop', opts: {}),
+        WorkflowStep(id: '3', op: 'pageNumbers', opts: {'position': 'center', 'format': 'n'}),
       ],
     );
     expect(outs.length, 1);
     expect(outs.first.bytes, [10, 20, 99]);
+
+    final splitOuts = await runWorkflow(
+      backend,
+      [NamedBytes('book.pdf', Uint8List.fromList([7]))],
+      const [
+        WorkflowStep(id: '1', op: 'splitHalf', opts: {'mode': 'file'}),
+        WorkflowStep(id: '2', op: 'pageNumbers', opts: {'position': 'center', 'format': 'n'}),
+      ],
+    );
+    expect(splitOuts.length, 2);
+    expect(splitOuts[0].bytes, [7, 99]);
+    expect(splitOuts[1].bytes, [7, 99]);
   });
 
   test('storage and 3-way Drive sync upload, rename, and list files', () async {
