@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
-import 'package:pdf/pdf.dart';
+import 'package:pdf/pdf.dart' hide PdfDocument, PdfPage;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdfrx/pdfrx.dart';
 import 'package:pro_csc_core/pro_csc_core.dart';
@@ -406,7 +406,7 @@ class PdfrxBackend implements PdfBackend {
       final w0 = src.pages.isEmpty ? 1.0 : src.pages.first.width;
       final h0 = src.pages.isEmpty ? 1.0 : src.pages.first.height;
       const m = 18.0;
-      final portrait = a4Size;
+      const portrait = a4Size;
       final landscape = (a4Size.$2, a4Size.$1);
       final a = c0 > r0
           ? (c0, r0, landscape.$1, landscape.$2)
@@ -633,7 +633,7 @@ class PdfrxBackend implements PdfBackend {
                       style: pw.TextStyle(
                         fontSize: layout.fontSize,
                         fontWeight: pw.FontWeight.bold,
-                        color: PdfColor.fromInt(0xFFD1452B),
+                        color: const PdfColor.fromInt(0xFFD1452B),
                       ),
                     ),
                   ),

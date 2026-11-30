@@ -18,7 +18,7 @@ class _PhotoSlot {
   final String name;
   final Uint8List sourceBytes;
   PassportEditOptions opts;
-  int copies; // 0 = max fit
+  int copies = 0; // 0 = max fit
   Uint8List? previewJpg;
   Uint8List? originalCropJpg;
 
@@ -26,9 +26,6 @@ class _PhotoSlot {
     required this.name,
     required this.sourceBytes,
     required this.opts,
-    this.copies = 0,
-    this.previewJpg,
-    this.originalCropJpg,
   });
 }
 

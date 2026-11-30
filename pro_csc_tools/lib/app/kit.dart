@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:pro_csc_core/pro_csc_core.dart';
 
 import 'icons.dart';
 import 'theme.dart';
@@ -526,7 +525,7 @@ DocKind docKindOf(String name) {
 
 class DocGlyph extends StatelessWidget {
   final DocKind kind;
-  const DocGlyph([this.kind = DocKind.pdf, super.key]);
+  const DocGlyph([this.kind = DocKind.pdf, Key? key]) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
@@ -616,7 +615,7 @@ class ToolArtTile extends StatelessWidget {
       'pdfToText' => Mdi.formatText,
       'pdfToDocx' => Mdi.fileWordOutline,
       'comparePdfs' => Mdi.magnify,
-      'workflow' => Mdi.play,
+      'workflow' => Mdi.tuneVariant,
       _ => Mdi.filePdfBox,
     };
     return Container(

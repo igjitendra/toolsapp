@@ -113,7 +113,7 @@ const List<String> toolSections = [
   'Automate',
 ];
 
-final _squeezeOpt = const SegOpt(
+const _squeezeOpt = SegOpt(
   'mode',
   'Compress by',
   [('level', 'Level'), ('size', 'Fit under a size')],
