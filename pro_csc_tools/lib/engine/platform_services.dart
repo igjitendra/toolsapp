@@ -16,22 +16,36 @@ import 'package:url_launcher/url_launcher.dart';
 const MethodChannel _nativeChannel = MethodChannel('com.procsctools.toolsapp/native');
 
 class PlatformFiles {
-  static Future<List<PickedFile>> pickPdfs({required bool multi}) async {
-    final files = await FilePicker.pickFiles(
-      allowMultiple: multi,
-      type: FileType.custom,
-      allowedExtensions: const ['pdf'],
-    );
+  static Future<List<PickedFile>> _pickCustom({
+    required bool multi,
+    required List<String> allowedExtensions,
+  }) async {
+    final List<PlatformFile> files;
+    if (multi) {
+      files = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: allowedExtensions,
+      );
+    } else {
+      final one = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: allowedExtensions,
+      );
+      files = one == null ? const [] : [one];
+    }
     return [
       for (final f in files)
         if (f.path != null)
           PickedFile(
             name: f.name,
             path: f.path!,
-            size: f.size,
+            size: File(f.path!).lengthSync(),
           ),
     ];
   }
+
+  static Future<List<PickedFile>> pickPdfs({required bool multi}) =>
+      _pickCustom(multi: multi, allowedExtensions: const ['pdf']);
 
   static Future<List<PickedFile>> pickImages({required bool multi}) async {
     if (Platform.isAndroid || Platform.isIOS) {
@@ -48,16 +62,10 @@ class PlatformFiles {
         return [PickedFile(name: p.basename(x.path), path: x.path, size: File(x.path).lengthSync())];
       }
     }
-    final files = await FilePicker.pickFiles(
-      allowMultiple: multi,
-      type: FileType.custom,
+    return _pickCustom(
+      multi: multi,
       allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp', 'bmp'],
     );
-    return [
-      for (final f in files)
-        if (f.path != null)
-          PickedFile(name: f.name, path: f.path!, size: f.size),
-    ];
   }
 
   static Future<void> shareFile(String path, {String? title}) async {
