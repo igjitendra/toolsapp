@@ -63,14 +63,14 @@ class TextOpt extends OptDef {
   final RegExp? stripPattern;
 
   const TextOpt(
-    super.key,
-    super.label,
+    String key,
+    String label,
     this.defaultValue, {
     this.placeholder = '',
     this.fieldKind = FieldKind.text,
     this.stripPattern,
     OptVisible? visible,
-  }) : super(visible);
+  }) : super(key, label, visible);
 }
 
 class ToggleOpt extends OptDef {

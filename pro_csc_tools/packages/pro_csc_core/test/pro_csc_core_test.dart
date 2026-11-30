@@ -402,7 +402,7 @@ void main() {
   });
   test('passport photo crop, manual bg eraser, target KB, and print sheet PDF/JPG work', () async {
     final src = _samplePng(w: 400, h: 500);
-    final opts = const PassportEditOptions(
+    const opts = PassportEditOptions(
       widthMm: 35,
       heightMm: 45,
       bgColorHex: '#93C5FD',

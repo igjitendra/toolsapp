@@ -85,7 +85,7 @@ Future<Uint8List> buildQrPdfBytes({
             if (title.trim().isNotEmpty) ...[
               pw.Text(
                 winAnsi(title.trim()),
-                style: pw.TextStyle(
+                style: const pw.TextStyle(
                   fontSize: 22,
                   fontWeight: pw.FontWeight.bold,
                 ),
@@ -138,7 +138,7 @@ Future<Uint8List> buildTextPdfBytes(
         if (title.trim().isNotEmpty) ...[
           pw.Text(
             winAnsi(title.trim()),
-            style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold),
+            style: const pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold),
           ),
           pw.SizedBox(height: 14),
         ],

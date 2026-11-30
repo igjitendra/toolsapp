@@ -85,8 +85,8 @@ class PdfrxBackend implements PdfBackend {
       });
 
   Future<img.Image> _renderRawImage(PdfPage page, int maxWidth) async {
-    final w = math.min(maxWidth, (page.width * 3).round().clamp(400, maxWidth));
-    final h = math.max(1, (page.height * w / page.width).round());
+    final w = math.min<int>(maxWidth, (page.width * 3).round().clamp(400, math.max<int>(400, maxWidth)).toInt());
+    final h = math.max<int>(1, (page.height * w / page.width).round());
     final rendered = await page.render(
       width: w,
       height: h,
@@ -490,10 +490,10 @@ class PdfrxBackend implements PdfBackend {
           if (mode == 'crop') {
             final box = boxes['$i'];
             if (box != null && box.length == 4) {
-              final x = (box[0] * im.width).round().clamp(0, im.width - 1);
-              final y = (box[1] * im.height).round().clamp(0, im.height - 1);
-              final w = (box[2] * im.width).round().clamp(1, im.width - x);
-              final h = (box[3] * im.height).round().clamp(1, im.height - y);
+              final x = (box[0] * im.width).round().clamp(0, im.width - 1).toInt();
+              final y = (box[1] * im.height).round().clamp(0, im.height - 1).toInt();
+              final w = (box[2] * im.width).round().clamp(1, im.width - x).toInt();
+              final h = (box[3] * im.height).round().clamp(1, im.height - y).toInt();
               if (w < 8 || h < 8) failUser('The crop on page ${i + 1} is too small.');
               im = img.copyCrop(im, x: x, y: y, width: w, height: h);
               pageW = p.width * box[2];
@@ -712,10 +712,10 @@ class PdfrxBackend implements PdfBackend {
           final im = await _renderRawImage(p, 2400);
           for (final b in list) {
             if (b.length < 4) continue;
-            final x1 = (b[0] * im.width).round().clamp(0, im.width - 1);
-            final y1 = (b[1] * im.height).round().clamp(0, im.height - 1);
-            final x2 = ((b[0] + b[2]) * im.width).round().clamp(0, im.width - 1);
-            final y2 = ((b[1] + b[3]) * im.height).round().clamp(0, im.height - 1);
+            final x1 = (b[0] * im.width).round().clamp(0, im.width - 1).toInt();
+            final y1 = (b[1] * im.height).round().clamp(0, im.height - 1).toInt();
+            final x2 = ((b[0] + b[2]) * im.width).round().clamp(0, im.width - 1).toInt();
+            final y2 = ((b[1] + b[3]) * im.height).round().clamp(0, im.height - 1).toInt();
             img.fillRect(
               im,
               x1: x1,
@@ -750,11 +750,11 @@ class PdfrxBackend implements PdfBackend {
         final out = pw.Document();
         for (final p in src.pages) {
           final renderW = targetSide > 0
-              ? math.min(targetSide, (p.width * 2).round().clamp(600, targetSide))
+              ? math.min<int>(targetSide, (p.width * 2).round().clamp(600, math.max<int>(600, targetSide)).toInt())
               : 2200;
           final im = await _renderRawImage(p, renderW);
           final jpg = Uint8List.fromList(
-            img.encodeJpg(im, quality: quality.clamp(15, 95)),
+            img.encodeJpg(im, quality: quality.clamp(15, 95).toInt()),
           );
           out.addPage(
             pw.Page(

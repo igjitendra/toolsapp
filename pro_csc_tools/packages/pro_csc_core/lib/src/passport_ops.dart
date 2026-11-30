@@ -265,10 +265,10 @@ img.Image renderPassportPhotoImage(
   final maxPanY = math.max(0.0, (src.height - cropH) / 2);
   final cx = src.width / 2 - opts.panX.clamp(-1.0, 1.0) * maxPanX;
   final cy = src.height / 2 - opts.panY.clamp(-1.0, 1.0) * maxPanY;
-  final x0 = (cx - cropW / 2).round().clamp(0, math.max(0, src.width - 1));
-  final y0 = (cy - cropH / 2).round().clamp(0, math.max(0, src.height - 1));
-  final cw = cropW.round().clamp(1, src.width - x0);
-  final ch = cropH.round().clamp(1, src.height - y0);
+  final x0 = (cx - cropW / 2).round().clamp(0, math.max<int>(0, src.width - 1)).toInt();
+  final y0 = (cy - cropH / 2).round().clamp(0, math.max<int>(0, src.height - 1)).toInt();
+  final cw = cropW.round().clamp(1, math.max<int>(1, src.width - x0)).toInt();
+  final ch = cropH.round().clamp(1, math.max<int>(1, src.height - y0)).toInt();
 
   final cropped = img.copyCrop(src, x: x0, y: y0, width: cw, height: ch);
   var out = img.copyResize(
@@ -386,12 +386,12 @@ img.Image renderPassportPhotoImage(
     final lineH = outW >= 340 ? 24 : 14;
 
     if (name.isNotEmpty && date.isNotEmpty) {
-      final y1 = outH - stripH + math.max(2, (stripH - lineH * 2 - 2) ~/ 2);
+      final y1 = outH - stripH + math.max<int>(2, (stripH - lineH * 2 - 2) ~/ 2);
       _drawCenteredText(out, name, font, y1, img.ColorRgb8(15, 23, 42));
       _drawCenteredText(out, date, font, y1 + lineH + 2, img.ColorRgb8(15, 23, 42));
     } else {
       final line = name.isNotEmpty ? name : date;
-      final y1 = outH - stripH + math.max(2, (stripH - lineH) ~/ 2);
+      final y1 = outH - stripH + math.max<int>(2, (stripH - lineH) ~/ 2);
       _drawCenteredText(out, line, font, y1, img.ColorRgb8(15, 23, 42));
     }
   }
