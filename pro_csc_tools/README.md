@@ -29,13 +29,14 @@ pro_csc_tools/
 
 On a machine with **Flutter 3.24+** (and Xcode for iOS/macOS, Android Studio/SDK for Android, GTK/Clang/CMake for Linux):
 
-1. **Generate platform runner folders & app icons** (Android, iOS, macOS, Linux) in `pro_csc_tools/`:
+1. **Generate platform runner folders & app icons** (Android, iOS, macOS, Linux) with package/bundle id `com.procsctools.toolsapp`:
    ```bash
    cd pro_csc_tools
-   flutter create . --platforms=android,ios,macos,linux --project-name pro_csc_tools --org com.sammyi57
+   flutter create . --platforms=android,ios,macos,linux --project-name toolsapp --org com.procsctools
    flutter pub get
    dart run flutter_launcher_icons
    ```
+   *(Set the user-visible display name to `ProCscTools` in `AndroidManifest.xml`, `Info.plist`, and `linux/my_application.cc`.)*
 2. **Run pure-Dart core unit tests**:
    ```bash
    cd packages/pro_csc_core

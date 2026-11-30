@@ -1,4 +1,4 @@
-name: pro_csc_tools
+name: toolsapp
 description: ProCscTools — Cross-platform offline PDF suite & document scanner for Android, iOS, macOS, and Linux.
 publish_to: none
 version: 3.0.0+1

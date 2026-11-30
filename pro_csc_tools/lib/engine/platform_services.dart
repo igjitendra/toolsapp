@@ -13,7 +13,7 @@ import 'package:pro_csc_core/pro_csc_core.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-const MethodChannel _nativeChannel = MethodChannel('com.sammyi57.procsc/native');
+const MethodChannel _nativeChannel = MethodChannel('com.procsctools.toolsapp/native');
 
 class PlatformFiles {
   static Future<List<PickedFile>> pickPdfs({required bool multi}) async {
