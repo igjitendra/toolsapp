@@ -133,7 +133,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   leading: DocGlyph(docKindOf(f.name)),
                   onTap: () => _openSavedFile(f),
                   trailing: IconButton(
-                    icon: MdiIcon(Mdi.shareVariantOutline, size: 18, color: c.sub),
+                    icon: MdiIcon(Mdi.shareVariantOutline, size: 18, color: c.accent),
                     onPressed: () => PlatformFiles.shareFile(f.path, title: f.name),
                   ),
                 ),
@@ -253,9 +253,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     child: Row(
                       children: [
-                        Text('Open scanner', style: AppType.label(BrandColors.cherry)),
+                        Text('Open scanner', style: AppType.label(BrandColors.crimson)),
                         const SizedBox(width: 4),
-                        const MdiIcon(Mdi.arrowRight, size: 16, color: BrandColors.cherry),
+                        const MdiIcon(Mdi.arrowRight, size: 16, color: BrandColors.crimson),
                       ],
                     ),
                   ),
@@ -328,7 +328,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     IconButton(
-                      icon: const MdiIcon(Mdi.shareVariantOutline, size: 18, color: ink),
+                      icon: const MdiIcon(Mdi.shareVariantOutline, size: 18, color: BrandColors.crimson),
                       onPressed: () => PlatformFiles.shareFile(f.path, title: f.name),
                     ),
                   ],

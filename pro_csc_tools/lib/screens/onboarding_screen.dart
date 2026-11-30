@@ -42,7 +42,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     ),
     (
       ThemePref.system,
-      Color(0xFFFDDDD2),
+      Color(0xFFFDE2E4),
       'AUTO',
       'Follows your system.\nLight by day,\ndark by night.\nNothing to set.',
       'Auto',
@@ -209,7 +209,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               children: [
                 _stickyNote(const Color(0xFFFFF0B0), -0.04, 'More scans.\nLess paper.'),
                 _stickyNote(const Color(0xFFE7E1F8), 0.04, 'merged them\nall in one.'),
-                _stickyNote(const Color(0xFFFBD9D2), -0.03, 'tiny files,\nbig relief.'),
+                _stickyNote(const Color(0xFFFCD9DD), -0.03, 'tiny files,\nbig relief.'),
               ],
             ),
             const SizedBox(height: 36),
@@ -321,7 +321,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         MdiIcon(
                           on ? Mdi.pin : Mdi.pinOutline,
                           size: 20,
-                          color: on ? BrandColors.tangerine : const Color(0xFFB4B4B6),
+                          color: on ? BrandColors.crimson : const Color(0xFFB4B4B6),
                         ),
                       ],
                     ),

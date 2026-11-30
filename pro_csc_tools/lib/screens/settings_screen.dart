@@ -69,12 +69,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           children: [
             ListRow(
               title: 'Saved files',
-              leading: MdiIcon(Mdi.folderOutline, size: 20, color: c.sub),
+              leading: MdiIcon(Mdi.folderOutline, size: 20, color: c.accent),
               value: '${files.length}',
             ),
             ListRow(
               title: 'Space used',
-              leading: MdiIcon(Mdi.harddisk, size: 20, color: c.sub),
+              leading: MdiIcon(Mdi.harddisk, size: 20, color: c.accent),
               value: formatSize(totalBytes).isEmpty ? '0 KB' : formatSize(totalBytes),
             ),
             ListRow(
@@ -93,7 +93,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               title: 'Make scans searchable',
               subtitle:
                   'Reads text when saving a scan so it can be searched and copied offline.',
-              leading: MdiIcon(Mdi.textRecognition, size: 20, color: c.sub),
+              leading: MdiIcon(Mdi.textRecognition, size: 20, color: c.accent),
               onTap: () => widget.appState.setScanSearchable(!widget.appState.scanSearchable),
               trailing: Switch(
                 value: widget.appState.scanSearchable,
@@ -111,7 +111,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               subtitle: bState.enabled
                   ? (bState.email ?? 'Signed in')
                   : 'Keeps your PDFs and folders synced across Android, iOS, Mac & Linux.',
-              leading: MdiIcon(Mdi.googleDrive, size: 20, color: c.sub),
+              leading: MdiIcon(Mdi.googleDrive, size: 20, color: c.accent),
               trailing: _driveBusy
                   ? SizedBox(
                       width: 20,
@@ -133,18 +133,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
             if (bState.enabled) ...[
               ListRow(
                 title: 'Status',
-                leading: MdiIcon(Mdi.cloudSyncOutline, size: 20, color: c.sub),
+                leading: MdiIcon(Mdi.cloudSyncOutline, size: 20, color: c.accent),
                 value: status,
               ),
               ListRow(
                 title: 'Sync now',
-                leading: MdiIcon(Mdi.sync, size: 20, color: c.sub),
+                leading: MdiIcon(Mdi.sync, size: 20, color: c.accent),
                 onTap: backup.syncing ? null : () => backup.syncNow(),
               ),
               ListRow(
                 title: 'Change account',
                 subtitle: 'Sync with a different Google account',
-                leading: MdiIcon(Mdi.accountSwitchOutline, size: 20, color: c.sub),
+                leading: MdiIcon(Mdi.accountSwitchOutline, size: 20, color: c.accent),
                 onTap: _driveBusy ? null : _connectDrive,
               ),
             ],
@@ -165,17 +165,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
               title: 'Processed on your device',
               subtitle:
                   'Every tool runs locally on Android, iOS, macOS, and Linux. Files leave only if you enable Google Drive sync.',
-              leading: MdiIcon(Mdi.cellphoneLock, size: 20, color: c.sub),
+              leading: MdiIcon(Mdi.cellphoneLock, size: 20, color: c.accent),
             ),
             ListRow(
               title: 'No account needed, no tracking',
               subtitle: 'No sign-up, no analytics, no ads.',
-              leading: MdiIcon(Mdi.accountOffOutline, size: 20, color: c.sub),
+              leading: MdiIcon(Mdi.accountOffOutline, size: 20, color: c.accent),
             ),
             ListRow(
               title: 'Works offline',
               subtitle: 'All PDF tools work without an internet connection.',
-              leading: MdiIcon(Mdi.airplane, size: 20, color: c.sub),
+              leading: MdiIcon(Mdi.airplane, size: 20, color: c.accent),
             ),
           ],
         ),
@@ -195,15 +195,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
             ),
-            const ListRow(
+            ListRow(
               title: 'PDF engine',
               value: 'PDFium (pdfrx) + Dart PDF',
-              leading: MdiIcon(Mdi.codeTags, size: 20),
+              leading: MdiIcon(Mdi.codeTags, size: 20, color: c.accent),
             ),
             ListRow(
               title: 'Privacy Policy & Terms',
               chevron: true,
-              leading: MdiIcon(Mdi.shieldCheckOutline, size: 20, color: c.sub),
+              leading: MdiIcon(Mdi.shieldCheckOutline, size: 20, color: c.accent),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => ConsentScreen(
@@ -216,7 +216,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ListRow(
               title: 'Send feedback',
               subtitle: 'Tell us what to fix or add.',
-              leading: MdiIcon(Mdi.messageTextOutline, size: 20, color: c.sub),
+              leading: MdiIcon(Mdi.messageTextOutline, size: 20, color: c.accent),
               trailing: MdiIcon(Mdi.openInNew, size: 18, color: c.faint),
               onTap: () =>
                   PlatformFiles.openUrl('https://forms.gle/Fc3RHMTXAiA8fT5VA'),

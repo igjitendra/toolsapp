@@ -201,7 +201,7 @@ class _AllToolsScreenState extends State<AllToolsScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    MdiIcon(Mdi.swapHorizontal, size: 15, color: c.sub),
+                    MdiIcon(Mdi.swapHorizontal, size: 15, color: c.accent),
                     const SizedBox(width: 5),
                     Text(_sort.label, style: AppType.small(c.ink)),
                   ],
@@ -222,7 +222,7 @@ class _AllToolsScreenState extends State<AllToolsScreen> {
                 child: MdiIcon(
                   _listView ? Mdi.viewGridOutline : Mdi.menuDown,
                   size: 18,
-                  color: c.ink,
+                  color: c.accent,
                 ),
               ),
             ),

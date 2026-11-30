@@ -719,7 +719,7 @@ class PdfrxBackend implements PdfBackend {
                       style: pw.TextStyle(
                         fontSize: layout.fontSize,
                         fontWeight: pw.FontWeight.bold,
-                        color: const PdfColor.fromInt(0xFFD1452B),
+                        color: const PdfColor.fromInt(0xFF991B1B),
                       ),
                     ),
                   ),

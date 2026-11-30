@@ -218,7 +218,7 @@ class _WatermarkEditorState extends State<_WatermarkEditor> {
                                   style: TextStyle(
                                     fontSize: 28 * scale,
                                     fontWeight: FontWeight.bold,
-                                    color: const Color(0xFFD1452B),
+                                    color: const Color(0xFF991B1B),
                                   ),
                                 ),
                               ),

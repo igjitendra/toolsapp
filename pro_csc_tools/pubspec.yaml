@@ -41,7 +41,7 @@ flutter_launcher_icons:
   ios: true
   remove_alpha_ios: true
   image_path: assets/icon/app_icon.jpg
-  adaptive_icon_background: "#F43F5E"
+  adaptive_icon_background: "#991B1B"
   adaptive_icon_foreground: assets/icon/app_icon.jpg
   macos:
     generate: true

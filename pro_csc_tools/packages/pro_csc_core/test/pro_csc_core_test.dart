@@ -469,6 +469,59 @@ void main() {
       dpi: 150,
     );
     expect(img.decodeJpg(sheetJpg), isNotNull);
+
+    // Working buffer fast render + auto BG clean + border.
+    final working = preparePassportWorkingImage(src, maxEdgePx: 300);
+    expect(working.width, lessThanOrEqualTo(300));
+    final fastRendered = renderPassportPhotoFromWorking(
+      working,
+      opts.copyWith(autoBgClean: true, borderMm: 1.0, borderColorHex: '#111827'),
+      targetWidthPx: 200,
+    );
+    expect(fastRendered.width, 200);
+    final topBorderPx = fastRendered.getPixel(100, 0);
+    expect(topBorderPx.r, lessThan(40));
+
+    // Multi-person uneven counts (2 + 4 + 1 = 7) & skipped (-1) slot.
+    final mixedPlan = computePrintSheetPlan(
+      paper: printPapers.first, // 4x6 in (8 slots of 35x45mm)
+      orientation: 'auto',
+      photoWmm: 35,
+      photoHmm: 45,
+      gapMm: 3,
+      marginMm: 5,
+      slotCopies: const [2, 4, 1, -1],
+    );
+    expect(mixedPlan.pageCount, 1);
+    expect(mixedPlan.totalPlaced, 7);
+    expect(mixedPlan.placements.where((p) => p.slotIndex == 0).length, 2);
+    expect(mixedPlan.placements.where((p) => p.slotIndex == 1).length, 4);
+    expect(mixedPlan.placements.where((p) => p.slotIndex == 2).length, 1);
+    expect(mixedPlan.placements.where((p) => p.slotIndex == 3).length, 0);
+
+    // Multi-page overflow when total copies exceed 1 sheet capacity.
+    final overflowPlan = computePrintSheetPlan(
+      paper: printPapers.first,
+      orientation: 'auto',
+      photoWmm: 35,
+      photoHmm: 45,
+      gapMm: 3,
+      marginMm: 5,
+      slotCopies: const [6, 6, 4],
+    );
+    expect(overflowPlan.totalPlaced, 16);
+    expect(overflowPlan.pageCount, greaterThanOrEqualTo(2));
+
+    final multiPageJpgs = buildPassportSheetJpegs(
+      slots: [
+        PassportPrintSlot(sourceBytes: src, opts: opts, copies: 6),
+        PassportPrintSlot(sourceBytes: src, opts: opts, copies: 6),
+        PassportPrintSlot(sourceBytes: src, opts: opts, copies: 4),
+      ],
+      paper: printPapers.first,
+      dpi: 100,
+    );
+    expect(multiPageJpgs.length, overflowPlan.pageCount);
   });
 }
 

@@ -281,7 +281,9 @@ class _ToolScreenState extends State<ToolScreen> {
                           icon: MdiIcon(
                             pinned ? Mdi.pin : Mdi.pinOutline,
                             size: 22,
-                            color: pinned ? BrandColors.tangerine : Colors.white,
+                            color: pinned
+                                ? Colors.white
+                                : Colors.white.withValues(alpha: 0.72),
                           ),
                           onPressed: () => widget.appState.togglePin(t.id),
                         ),
@@ -309,7 +311,7 @@ class _ToolScreenState extends State<ToolScreen> {
                       t.input == ToolInputKind.images ? 'JPG, PNG, WebP' : 'Downloads, Drive, Files',
                       t.input == ToolInputKind.images ? Mdi.imageMultipleOutline : Mdi.fileDocumentOutline,
                       BrandColors.cool,
-                      BrandColors.cherry,
+                      BrandColors.crimson,
                       _pickFromDevice,
                     ),
                   ),

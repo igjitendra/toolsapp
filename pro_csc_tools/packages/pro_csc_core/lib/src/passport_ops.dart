@@ -216,8 +216,80 @@ class PassportEditOptions {
   return ((v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF);
 }
 
+/// Pre-decoded, EXIF-oriented, downscaled RGBA buffer for fast interactive preview rendering.
+class PassportWorkingImage {
+  final int width;
+  final int height;
+  final Uint8List rgbaBytes;
+
+  const PassportWorkingImage({
+    required this.width,
+    required this.height,
+    required this.rgbaBytes,
+  });
+}
+
+/// Decodes [sourceBytes], bakes EXIF orientation, and scales down to [maxEdgePx]
+/// so interactive slider/pan previews never re-decode full multi-megapixel photos.
+PassportWorkingImage preparePassportWorkingImage(
+  Uint8List sourceBytes, {
+  int maxEdgePx = 900,
+}) {
+  var src = img.decodeImage(sourceBytes);
+  if (src == null) failUser('Could not read the selected photo.');
+  src = img.bakeOrientation(src);
+
+  final maxDim = math.max(src.width, src.height);
+  if (maxDim > maxEdgePx) {
+    if (src.width >= src.height) {
+      src = img.copyResize(
+        src,
+        width: maxEdgePx,
+        interpolation: img.Interpolation.linear,
+      );
+    } else {
+      src = img.copyResize(
+        src,
+        height: maxEdgePx,
+        interpolation: img.Interpolation.linear,
+      );
+    }
+  }
+  return PassportWorkingImage(
+    width: src.width,
+    height: src.height,
+    rgbaBytes: imageToRgbaBytes(src),
+  );
+}
+
+/// Extracts packed RGBA8888 bytes from an [img.Image].
+Uint8List imageToRgbaBytes(img.Image im) {
+  final rgba = Uint8List(im.width * im.height * 4);
+  var i = 0;
+  for (final p in im) {
+    rgba[i++] = p.r.toInt().clamp(0, 255);
+    rgba[i++] = p.g.toInt().clamp(0, 255);
+    rgba[i++] = p.b.toInt().clamp(0, 255);
+    rgba[i++] = 255;
+  }
+  return rgba;
+}
+
+img.Image _workingToImage(PassportWorkingImage working) {
+  final im = img.Image(width: working.width, height: working.height);
+  var i = 0;
+  final bytes = working.rgbaBytes;
+  for (final p in im) {
+    p.r = bytes[i++];
+    p.g = bytes[i++];
+    p.b = bytes[i++];
+    i++; // skip alpha
+  }
+  return im;
+}
+
 /// Crops, straightens, applies manual/auto background replacement & brush mask,
-/// color/light enhancements, Name+DOP strip, and border.
+/// color/light enhancements, Name+DOP strip, and border from raw encoded image bytes.
 img.Image renderPassportPhotoImage(
   Uint8List sourceBytes,
   PassportEditOptions opts, {
@@ -228,6 +300,25 @@ img.Image renderPassportPhotoImage(
 
   // Apply EXIF orientation if present.
   src = img.bakeOrientation(src);
+  return _renderPassportFromBaked(src, opts, targetWidthPx: targetWidthPx);
+}
+
+/// Fast interactive preview render from a pre-decoded [PassportWorkingImage].
+img.Image renderPassportPhotoFromWorking(
+  PassportWorkingImage working,
+  PassportEditOptions opts, {
+  int targetWidthPx = 340,
+}) {
+  final src = _workingToImage(working);
+  return _renderPassportFromBaked(src, opts, targetWidthPx: targetWidthPx);
+}
+
+img.Image _renderPassportFromBaked(
+  img.Image bakedSrc,
+  PassportEditOptions opts, {
+  int? targetWidthPx,
+}) {
+  var src = bakedSrc;
 
   final turns = ((opts.rotateTurns % 4) + 4) % 4;
   if (turns != 0) src = img.copyRotate(src, angle: turns * 90);
@@ -275,7 +366,9 @@ img.Image renderPassportPhotoImage(
     cropped,
     width: outW,
     height: outH,
-    interpolation: img.Interpolation.cubic,
+    interpolation: targetWidthPx != null && targetWidthPx <= 420
+        ? img.Interpolation.linear
+        : img.Interpolation.cubic,
   );
 
   // Build foreground alpha mask (255 = foreground photo, 0 = replaced background).
@@ -396,19 +489,15 @@ img.Image renderPassportPhotoImage(
     }
   }
 
-  // Optional outer border.
-  if (opts.borderMm > 0.05) {
+  // Crisp inner border on all 4 sides.
+  if (opts.borderMm > 0.03) {
     final px = math.max(1, (outW * opts.borderMm / opts.widthMm).round());
     final (r, g, b) = _parseHexRgb(opts.borderColorHex);
-    img.drawRect(
-      out,
-      x1: 0,
-      y1: 0,
-      x2: outW - 1,
-      y2: outH - 1,
-      color: img.ColorRgb8(r, g, b),
-      thickness: px,
-    );
+    final borderColor = img.ColorRgb8(r, g, b);
+    img.fillRect(out, x1: 0, y1: 0, x2: outW - 1, y2: math.min(outH - 1, px - 1), color: borderColor);
+    img.fillRect(out, x1: 0, y1: math.max(0, outH - px), x2: outW - 1, y2: outH - 1, color: borderColor);
+    img.fillRect(out, x1: 0, y1: 0, x2: math.min(outW - 1, px - 1), y2: outH - 1, color: borderColor);
+    img.fillRect(out, x1: math.max(0, outW - px), y1: 0, x2: outW - 1, y2: outH - 1, color: borderColor);
   }
 
   return out;
@@ -433,44 +522,82 @@ void _drawCenteredText(
 void _applyBorderFloodMask(img.Image im, Uint8List mask, double tolerance) {
   final w = im.width;
   final h = im.height;
-  // Average top-left, top-right, and top-center border samples as wall reference.
-  final samples = [
-    im.getPixel(2, 2),
-    im.getPixel(w - 3, 2),
-    im.getPixel(w ~/ 2, 2),
-    im.getPixel(2, h ~/ 4),
-    im.getPixel(w - 3, h ~/ 4),
-  ];
-  final refR = samples.map((p) => p.r).reduce((a, b) => a + b) / samples.length;
-  final refG = samples.map((p) => p.g).reduce((a, b) => a + b) / samples.length;
-  final refB = samples.map((p) => p.b).reduce((a, b) => a + b) / samples.length;
+  if (w < 6 || h < 6) return;
 
-  final maxDist = (tolerance.clamp(0.05, 0.65) * 441.67);
-  final visited = Uint8List(w * h);
+  // Sample perimeter pixels (top, upper-left, upper-right) and take median RGB
+  // so hair or shadows touching one spot don't skew the wall color reference.
+  final rs = <double>[];
+  final gs = <double>[];
+  final bs = <double>[];
+  void addSample(int x, int y) {
+    final p = im.getPixel(x, y);
+    rs.add(p.r.toDouble());
+    gs.add(p.g.toDouble());
+    bs.add(p.b.toDouble());
+  }
+
+  for (var x = 2; x < w - 2; x += math.max(2, w ~/ 16)) {
+    addSample(x, 2);
+  }
+  final sideLimit = (h * 0.72).round();
+  for (var y = 2; y < sideLimit; y += math.max(2, h ~/ 16)) {
+    addSample(2, y);
+    addSample(w - 3, y);
+  }
+  rs.sort();
+  gs.sort();
+  bs.sort();
+  final refR = rs[rs.length ~/ 2];
+  final refG = gs[gs.length ~/ 2];
+  final refB = bs[bs.length ~/ 2];
+
+  // Pre-extract RGB for fast inner-loop access without repeated getPixel overhead.
+  final total = w * h;
+  final pixR = Uint8List(total);
+  final pixG = Uint8List(total);
+  final pixB = Uint8List(total);
+  var k = 0;
+  for (final p in im) {
+    pixR[k] = p.r.toInt();
+    pixG[k] = p.g.toInt();
+    pixB[k] = p.b.toInt();
+    k++;
+  }
+
+  double colorDist(int idx, double r0, double g0, double b0) {
+    final dr = pixR[idx] - r0;
+    final dg = pixG[idx] - g0;
+    final db = pixB[idx] - b0;
+    // Perceptually weighted Euclidean distance (max ~765).
+    return math.sqrt(2.0 * dr * dr + 4.0 * dg * dg + 3.0 * db * db);
+  }
+
+  final tol = tolerance.clamp(0.05, 0.65);
+  final maxGlobalDist = tol * 520.0;
+  final maxStepDist = math.max(18.0, tol * 135.0);
+  final visited = Uint8List(total);
   final queue = <int>[];
 
-  void enqueueIfMatch(int x, int y) {
-    if (x < 0 || x >= w || y < 0 || y >= h) return;
+  void trySeed(int x, int y) {
     final idx = y * w + x;
     if (visited[idx] != 0) return;
-    final p = im.getPixel(x, y);
-    final d = math.sqrt(
-      math.pow(p.r - refR, 2) + math.pow(p.g - refG, 2) + math.pow(p.b - refB, 2),
-    );
-    if (d <= maxDist) {
+    final d = colorDist(idx, refR, refG, refB);
+    if (d <= maxGlobalDist) {
       visited[idx] = 1;
-      mask[idx] = d > maxDist * 0.72 ? 95 : 0;
+      mask[idx] = d > maxGlobalDist * 0.76 ? 90 : 0;
       queue.add(idx);
     }
   }
 
-  for (var x = 0; x < w; x += 2) {
-    enqueueIfMatch(x, 0);
-    enqueueIfMatch(x, h - 1);
+  for (var x = 0; x < w; x++) {
+    trySeed(x, 0);
+    if (x < w * 0.22 || x > w * 0.78) {
+      trySeed(x, h - 1);
+    }
   }
-  for (var y = 0; y < h; y += 2) {
-    enqueueIfMatch(0, y);
-    enqueueIfMatch(w - 1, y);
+  for (var y = 0; y < h; y++) {
+    trySeed(0, y);
+    trySeed(w - 1, y);
   }
 
   var head = 0;
@@ -478,11 +605,59 @@ void _applyBorderFloodMask(img.Image im, Uint8List mask, double tolerance) {
     final idx = queue[head++];
     final x = idx % w;
     final y = idx ~/ w;
-    enqueueIfMatch(x + 1, y);
-    enqueueIfMatch(x - 1, y);
-    enqueueIfMatch(x, y + 1);
-    enqueueIfMatch(x, y - 1);
+    final cr = pixR[idx].toDouble();
+    final cg = pixG[idx].toDouble();
+    final cb = pixB[idx].toDouble();
+
+    void visitNeighbor(int nx, int ny) {
+      if (nx < 0 || nx >= w || ny < 0 || ny >= h) return;
+      final nIdx = ny * w + nx;
+      if (visited[nIdx] != 0) return;
+      final dg = colorDist(nIdx, refR, refG, refB);
+      if (dg > maxGlobalDist * 1.15) return;
+      final ds = colorDist(nIdx, cr, cg, cb);
+      if (dg <= maxGlobalDist || ds <= maxStepDist) {
+        visited[nIdx] = 1;
+        mask[nIdx] = dg > maxGlobalDist * 0.78 ? 110 : 0;
+        queue.add(nIdx);
+      }
+    }
+
+    visitNeighbor(x + 1, y);
+    visitNeighbor(x - 1, y);
+    visitNeighbor(x, y + 1);
+    visitNeighbor(x, y - 1);
   }
+
+  // Soft 1-pixel boundary feathering for smoother hair/shoulder transitions.
+  final feathered = Uint8List.fromList(mask);
+  for (var y = 1; y < h - 1; y++) {
+    for (var x = 1; x < w - 1; x++) {
+      final idx = y * w + x;
+      final cur = mask[idx];
+      final hasBg = mask[idx - 1] == 0 ||
+          mask[idx + 1] == 0 ||
+          mask[idx - w] == 0 ||
+          mask[idx + w] == 0;
+      final hasFg = mask[idx - 1] == 255 ||
+          mask[idx + 1] == 255 ||
+          mask[idx - w] == 255 ||
+          mask[idx + w] == 255;
+      if (cur != 0 && hasBg || cur != 255 && hasFg) {
+        final sum = mask[idx - w - 1] +
+            mask[idx - w] +
+            mask[idx - w + 1] +
+            mask[idx - 1] +
+            cur * 2 +
+            mask[idx + 1] +
+            mask[idx + w - 1] +
+            mask[idx + w] +
+            mask[idx + w + 1];
+        feathered[idx] = (sum / 10).round().clamp(0, 255);
+      }
+    }
+  }
+  mask.setAll(0, feathered);
 }
 
 void _paintMaskStroke(Uint8List mask, int w, int h, BgBrushStroke stroke) {
@@ -609,7 +784,14 @@ class PrintSheetPlan {
   final int cols;
   final int rows;
   final int maxCapacity;
-  final List<PrintSheetPlacement> placements;
+  final List<List<PrintSheetPlacement>> pages;
+
+  List<PrintSheetPlacement> get placements =>
+      pages.isEmpty ? const [] : pages.first;
+
+  int get pageCount => pages.length;
+
+  int get totalPlaced => pages.fold(0, (sum, p) => sum + p.length);
 
   const PrintSheetPlan({
     required this.sheetWidthMm,
@@ -617,11 +799,14 @@ class PrintSheetPlan {
     required this.cols,
     required this.rows,
     required this.maxCapacity,
-    required this.placements,
+    required this.pages,
   });
 }
 
-/// Computes optimal grid placement for one or more passport photo slots on a print sheet.
+/// Computes optimal grid placement across one or more print pages for one or
+/// more passport photo slots. `slotCopies[i] == 0` means "fill remaining slots
+/// on current page (Max)", `< 0` means skip, `> 0` means exact copy count
+/// (automatically overflowing onto additional pages if needed).
 PrintSheetPlan computePrintSheetPlan({
   required PrintPaper paper,
   required String orientation, // 'auto' | 'portrait' | 'landscape'
@@ -629,7 +814,7 @@ PrintSheetPlan computePrintSheetPlan({
   required double photoHmm,
   required double gapMm,
   required double marginMm,
-  required List<int> slotCopies, // 0 on first slot means max fit
+  required List<int> slotCopies,
 }) {
   final pW = paper.widthMm;
   final pH = paper.heightMm;
@@ -661,14 +846,31 @@ PrintSheetPlan computePrintSheetPlan({
   final startX = (sheetW - gridW) / 2;
   final startY = (sheetH - gridH) / 2;
 
-  final placements = <PrintSheetPlacement>[];
+  final pages = <List<PrintSheetPlacement>>[];
+  var currentPage = <PrintSheetPlacement>[];
   var cursor = 0;
+
+  void nextPageIfFull() {
+    if (cursor >= maxCap) {
+      pages.add(currentPage);
+      currentPage = <PrintSheetPlacement>[];
+      cursor = 0;
+    }
+  }
+
   for (var s = 0; s < slotCopies.length; s++) {
-    final count = slotCopies[s] <= 0 ? (maxCap - cursor) : slotCopies[s];
-    for (var k = 0; k < count && cursor < maxCap; k++) {
+    final requested = slotCopies[s];
+    if (requested < 0) continue;
+
+    final count = requested == 0
+        ? (cursor >= maxCap ? maxCap : maxCap - cursor)
+        : requested;
+
+    for (var k = 0; k < count; k++) {
+      nextPageIfFull();
       final col = cursor % cols;
       final row = cursor ~/ cols;
-      placements.add(
+      currentPage.add(
         PrintSheetPlacement(
           slotIndex: s,
           xMm: startX + col * (photoWmm + gapMm),
@@ -681,13 +883,17 @@ PrintSheetPlan computePrintSheetPlan({
     }
   }
 
+  if (currentPage.isNotEmpty || pages.isEmpty) {
+    pages.add(currentPage);
+  }
+
   return PrintSheetPlan(
     sheetWidthMm: sheetW,
     sheetHeightMm: sheetH,
     cols: cols,
     rows: rows,
     maxCapacity: maxCap,
-    placements: placements,
+    pages: pages,
   );
 }
 
@@ -713,63 +919,75 @@ Future<Uint8List> buildPassportSheetPdf({
     slotCopies: [for (final s in slots) s.copies],
   );
 
-  final renderedPhotos = [
-    for (final s in slots)
-      pw.MemoryImage(
+  final usedSlots = <int>{
+    for (final page in plan.pages)
+      for (final pl in page) pl.slotIndex,
+  };
+  final renderedPhotos = <int, pw.MemoryImage>{
+    for (final i in usedSlots)
+      i: pw.MemoryImage(
         Uint8List.fromList(
-          img.encodeJpg(renderPassportPhotoImage(s.sourceBytes, s.opts), quality: 95),
+          img.encodeJpg(
+            renderPassportPhotoImage(slots[i].sourceBytes, slots[i].opts),
+            quality: 95,
+          ),
         ),
       ),
-  ];
+  };
 
   final doc = pw.Document();
   final wPt = plan.sheetWidthMm * _mmToPt;
   final hPt = plan.sheetHeightMm * _mmToPt;
 
-  doc.addPage(
-    pw.Page(
-      pageFormat: PdfPageFormat(wPt, hPt),
-      margin: pw.EdgeInsets.zero,
-      build: (_) => pw.Stack(
-        children: [
-          for (final pl in plan.placements) ...[
-            pw.Positioned(
-              left: pl.xMm * _mmToPt,
-              top: pl.yMm * _mmToPt,
-              child: pw.SizedBox(
-                width: pl.wMm * _mmToPt,
-                height: pl.hMm * _mmToPt,
-                child: pw.Image(renderedPhotos[pl.slotIndex], fit: pw.BoxFit.fill),
-              ),
-            ),
-            if (cutMarks == CutMarksStyle.dashedGrid)
+  for (final pagePlacements in plan.pages) {
+    doc.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat(wPt, hPt),
+        margin: pw.EdgeInsets.zero,
+        build: (_) => pw.Stack(
+          children: [
+            for (final pl in pagePlacements) ...[
               pw.Positioned(
-                left: pl.xMm * _mmToPt - 1,
-                top: pl.yMm * _mmToPt - 1,
-                child: pw.Container(
-                  width: pl.wMm * _mmToPt + 2,
-                  height: pl.hMm * _mmToPt + 2,
-                  decoration: pw.BoxDecoration(
-                    border: pw.Border.all(
-                      color: PdfColors.grey500,
-                      width: 0.4,
-                      style: pw.BorderStyle.dashed,
-                    ),
+                left: pl.xMm * _mmToPt,
+                top: pl.yMm * _mmToPt,
+                child: pw.SizedBox(
+                  width: pl.wMm * _mmToPt,
+                  height: pl.hMm * _mmToPt,
+                  child: pw.Image(
+                    renderedPhotos[pl.slotIndex]!,
+                    fit: pw.BoxFit.fill,
                   ),
                 ),
               ),
-            if (cutMarks == CutMarksStyle.ticks)
-              ..._pdfCornerTicks(
-                pl.xMm * _mmToPt,
-                pl.yMm * _mmToPt,
-                pl.wMm * _mmToPt,
-                pl.hMm * _mmToPt,
-              ),
+              if (cutMarks == CutMarksStyle.dashedGrid)
+                pw.Positioned(
+                  left: pl.xMm * _mmToPt - 1,
+                  top: pl.yMm * _mmToPt - 1,
+                  child: pw.Container(
+                    width: pl.wMm * _mmToPt + 2,
+                    height: pl.hMm * _mmToPt + 2,
+                    decoration: pw.BoxDecoration(
+                      border: pw.Border.all(
+                        color: PdfColors.grey500,
+                        width: 0.4,
+                        style: pw.BorderStyle.dashed,
+                      ),
+                    ),
+                  ),
+                ),
+              if (cutMarks == CutMarksStyle.ticks)
+                ..._pdfCornerTicks(
+                  pl.xMm * _mmToPt,
+                  pl.yMm * _mmToPt,
+                  pl.wMm * _mmToPt,
+                  pl.hMm * _mmToPt,
+                ),
+            ],
           ],
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   return Uint8List.fromList(await doc.save());
 }
@@ -793,7 +1011,8 @@ List<pw.Widget> _pdfCornerTicks(double x, double y, double w, double h) {
   ];
 }
 
-Uint8List buildPassportSheetJpeg({
+/// Renders one 300 DPI JPEG per print page (multi-page when total copies exceed 1 sheet).
+List<Uint8List> buildPassportSheetJpegs({
   required List<PassportPrintSlot> slots,
   required PrintPaper paper,
   String orientation = 'auto',
@@ -817,53 +1036,81 @@ Uint8List buildPassportSheetJpeg({
 
   final sheetW = (plan.sheetWidthMm * pxPerMm).round();
   final sheetH = (plan.sheetHeightMm * pxPerMm).round();
-  final canvas = img.Image(width: sheetW, height: sheetH);
-  img.fill(canvas, color: img.ColorRgb8(255, 255, 255));
 
-  final renderedPhotos = [
-    for (final s in slots)
-      renderPassportPhotoImage(
-        s.sourceBytes,
-        s.opts,
-        targetWidthPx: math.max(80, (s.opts.widthMm * pxPerMm).round()),
+  final usedSlots = <int>{
+    for (final page in plan.pages)
+      for (final pl in page) pl.slotIndex,
+  };
+  final renderedPhotos = <int, img.Image>{
+    for (final i in usedSlots)
+      i: renderPassportPhotoImage(
+        slots[i].sourceBytes,
+        slots[i].opts,
+        targetWidthPx: math.max(80, (slots[i].opts.widthMm * pxPerMm).round()),
       ),
-  ];
+  };
 
   final tickPx = math.max(6, (1.8 * pxPerMm).round());
   final cutColor = img.ColorRgb8(130, 130, 130);
 
-  for (final pl in plan.placements) {
-    final photo = renderedPhotos[pl.slotIndex];
-    final x = (pl.xMm * pxPerMm).round();
-    final y = (pl.yMm * pxPerMm).round();
-    final w = (pl.wMm * pxPerMm).round();
-    final h = (pl.hMm * pxPerMm).round();
-    final resized = (photo.width == w && photo.height == h)
-        ? photo
-        : img.copyResize(photo, width: w, height: h);
-    img.compositeImage(canvas, resized, dstX: x, dstY: y);
+  return [
+    for (final pagePlacements in plan.pages)
+      () {
+        final canvas = img.Image(width: sheetW, height: sheetH);
+        img.fill(canvas, color: img.ColorRgb8(255, 255, 255));
 
-    if (cutMarks == CutMarksStyle.dashedGrid) {
-      img.drawRect(
-        canvas,
-        x1: math.max(0, x - 1),
-        y1: math.max(0, y - 1),
-        x2: math.min(sheetW - 1, x + w),
-        y2: math.min(sheetH - 1, y + h),
-        color: cutColor,
-        thickness: 1,
-      );
-    } else if (cutMarks == CutMarksStyle.ticks) {
-      img.drawLine(canvas, x1: math.max(0, x - tickPx), y1: y, x2: x, y2: y, color: cutColor);
-      img.drawLine(canvas, x1: x, y1: math.max(0, y - tickPx), x2: x, y2: y, color: cutColor);
-      img.drawLine(canvas, x1: x + w, y1: y, x2: math.min(sheetW - 1, x + w + tickPx), y2: y, color: cutColor);
-      img.drawLine(canvas, x1: x + w, y1: math.max(0, y - tickPx), x2: x + w, y2: y, color: cutColor);
-      img.drawLine(canvas, x1: math.max(0, x - tickPx), y1: y + h, x2: x, y2: y + h, color: cutColor);
-      img.drawLine(canvas, x1: x, y1: y + h, x2: x, y2: math.min(sheetH - 1, y + h + tickPx), color: cutColor);
-      img.drawLine(canvas, x1: x + w, y1: y + h, x2: math.min(sheetW - 1, x + w + tickPx), y2: y + h, color: cutColor);
-      img.drawLine(canvas, x1: x + w, y1: y + h, x2: x + w, y2: math.min(sheetH - 1, y + h + tickPx), color: cutColor);
-    }
-  }
+        for (final pl in pagePlacements) {
+          final photo = renderedPhotos[pl.slotIndex]!;
+          final x = (pl.xMm * pxPerMm).round();
+          final y = (pl.yMm * pxPerMm).round();
+          final w = (pl.wMm * pxPerMm).round();
+          final h = (pl.hMm * pxPerMm).round();
+          final resized = (photo.width == w && photo.height == h)
+              ? photo
+              : img.copyResize(photo, width: w, height: h);
+          img.compositeImage(canvas, resized, dstX: x, dstY: y);
 
-  return Uint8List.fromList(img.encodeJpg(canvas, quality: 95));
+          if (cutMarks == CutMarksStyle.dashedGrid) {
+            img.drawRect(
+              canvas,
+              x1: math.max(0, x - 1),
+              y1: math.max(0, y - 1),
+              x2: math.min(sheetW - 1, x + w),
+              y2: math.min(sheetH - 1, y + h),
+              color: cutColor,
+              thickness: 1,
+            );
+          } else if (cutMarks == CutMarksStyle.ticks) {
+            img.drawLine(canvas, x1: math.max(0, x - tickPx), y1: y, x2: x, y2: y, color: cutColor);
+            img.drawLine(canvas, x1: x, y1: math.max(0, y - tickPx), x2: x, y2: y, color: cutColor);
+            img.drawLine(canvas, x1: x + w, y1: y, x2: math.min(sheetW - 1, x + w + tickPx), y2: y, color: cutColor);
+            img.drawLine(canvas, x1: x + w, y1: math.max(0, y - tickPx), x2: x + w, y2: y, color: cutColor);
+            img.drawLine(canvas, x1: math.max(0, x - tickPx), y1: y + h, x2: x, y2: y + h, color: cutColor);
+            img.drawLine(canvas, x1: x, y1: y + h, x2: x, y2: math.min(sheetH - 1, y + h + tickPx), color: cutColor);
+            img.drawLine(canvas, x1: x + w, y1: y + h, x2: math.min(sheetW - 1, x + w + tickPx), y2: y + h, color: cutColor);
+            img.drawLine(canvas, x1: x + w, y1: y + h, x2: x + w, y2: math.min(sheetH - 1, y + h + tickPx), color: cutColor);
+          }
+        }
+        return Uint8List.fromList(img.encodeJpg(canvas, quality: 95));
+      }(),
+  ];
 }
+
+Uint8List buildPassportSheetJpeg({
+  required List<PassportPrintSlot> slots,
+  required PrintPaper paper,
+  String orientation = 'auto',
+  double gapMm = 3.0,
+  double marginMm = 5.0,
+  CutMarksStyle cutMarks = CutMarksStyle.ticks,
+  int dpi = 300,
+}) =>
+    buildPassportSheetJpegs(
+      slots: slots,
+      paper: paper,
+      orientation: orientation,
+      gapMm: gapMm,
+      marginMm: marginMm,
+      cutMarks: cutMarks,
+      dpi: dpi,
+    ).first;

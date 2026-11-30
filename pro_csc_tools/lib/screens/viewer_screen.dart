@@ -316,7 +316,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
                                     child: const MdiIcon(
                                       Mdi.viewGridOutline,
                                       size: 18,
-                                      color: BrandColors.cherry,
+                                      color: Colors.white,
                                     ),
                                   ),
                                 ),

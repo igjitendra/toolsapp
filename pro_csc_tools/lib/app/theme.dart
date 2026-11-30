@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 class BrandColors {
-  static const tangerine = Color(0xFFFF5C34);
-  static const cherry = Color(0xFF351E28);
-  static const cool = Color(0xFFD7EFFF);
+  static const crimson = Color(0xFFB91C1C);
+  static const cherry = Color(0xFF2B0B10);
+  static const cool = Color(0xFFFDE8EA);
 }
 
 class AppPalette {
@@ -49,57 +49,57 @@ class AppPalette {
 }
 
 const lightPalette = AppPalette(
-  bg: Color(0xFFF6F2EE),
+  bg: Color(0xFFF8F3F3),
   surface: Color(0xFFFFFFFF),
-  sunken: Color(0xFFEFE9E4),
+  sunken: Color(0xFFF3E7E7),
   page: Color(0xFFFFFFFF),
   ink: BrandColors.cherry,
-  sub: Color(0xFF7B6870),
-  faint: Color(0xFFB4A6AC),
-  line: Color(0xFFE9E1DC),
-  lineStrong: Color(0xFFD9CEC9),
-  accent: BrandColors.tangerine,
-  accentSoft: Color(0xFFFFE4DB),
-  accentInk: Color(0xFFB83A1C),
+  sub: Color(0xFF7A5B60),
+  faint: Color(0xFFB59DA1),
+  line: Color(0xFFEBDCDC),
+  lineStrong: Color(0xFFDBC6C8),
+  accent: BrandColors.crimson,
+  accentSoft: Color(0xFFFEE2E2),
+  accentInk: Color(0xFF7F1D1D),
   onInk: Color(0xFFFFFFFF),
-  hero: [BrandColors.cherry, Color(0xFF8C2F2A), BrandColors.tangerine],
+  hero: [BrandColors.cherry, Color(0xFF6E1117), BrandColors.crimson],
   panel: BrandColors.cherry,
   onPanel: Color(0xFFFFFFFF),
-  onPanelSub: Color(0xFFCDB9C2),
+  onPanelSub: Color(0xFFD6B8BC),
   dark: false,
 );
 
 const darkPalette = AppPalette(
-  bg: Color(0xFF111110),
-  surface: Color(0xFF1A1A18),
-  sunken: Color(0xFF232321),
-  page: Color(0xFF262624),
-  ink: Color(0xFFEDEDEB),
-  sub: Color(0xFF9C9C99),
-  faint: Color(0xFF6B6A66),
-  line: Color(0xFF2A2A27),
-  lineStrong: Color(0xFF383834),
-  accent: Color(0xFFFF6A45),
-  accentSoft: Color(0xFF2B231F),
-  accentInk: Color(0xFFFFB7A2),
-  onInk: Color(0xFF111110),
-  hero: [Color(0xFF1C1B19), Color(0xFF6B2A1E), BrandColors.tangerine],
-  panel: Color(0xFF1A1A18),
-  onPanel: Color(0xFFEDEDEB),
-  onPanelSub: Color(0xFF9C9C99),
+  bg: Color(0xFF120C0D),
+  surface: Color(0xFF1C1314),
+  sunken: Color(0xFF271A1C),
+  page: Color(0xFF26191B),
+  ink: Color(0xFFF2ECEC),
+  sub: Color(0xFFAE999B),
+  faint: Color(0xFF756063),
+  line: Color(0xFF312022),
+  lineStrong: Color(0xFF452C30),
+  accent: Color(0xFFDC2626),
+  accentSoft: Color(0xFF331518),
+  accentInk: Color(0xFFFCA5A5),
+  onInk: Color(0xFF120C0D),
+  hero: [Color(0xFF1D0C0E), Color(0xFF6B1116), BrandColors.crimson],
+  panel: Color(0xFF1C1314),
+  onPanel: Color(0xFFF2ECEC),
+  onPanelSub: Color(0xFFAE999B),
   dark: true,
 );
 
 class ScanUiColors {
-  static const bg = Color(0xFF0B0B0A);
-  static const panel = Color(0xFF1A1A18);
-  static const raised = Color(0xFF2A2A27);
+  static const bg = Color(0xFF0E090A);
+  static const panel = Color(0xFF1C1314);
+  static const raised = Color(0xFF2B1D1F);
   static const text = Color(0xFFFFFFFF);
-  static const dim = Color(0xFF9C9C99);
-  static const line = Color(0xFF2A2A27);
-  static const accent = BrandColors.tangerine;
-  static const accentSoft = Color(0x38FF5C34);
-  static const onAccent = BrandColors.cherry;
+  static const dim = Color(0xFFAE999B);
+  static const line = Color(0xFF312022);
+  static const accent = Color(0xFFDC2626);
+  static const accentSoft = Color(0x38DC2626);
+  static const onAccent = Color(0xFFFFFFFF);
   static const scrim = Color(0x99000000);
 }
 

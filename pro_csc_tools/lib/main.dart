@@ -70,7 +70,7 @@ class _ProCscToolsAppState extends State<ProCscToolsApp> {
           fontFamily: 'Poppins',
           useMaterial3: true,
           brightness: dark ? Brightness.dark : Brightness.light,
-          colorSchemeSeed: BrandColors.tangerine,
+          colorSchemeSeed: BrandColors.crimson,
           scaffoldBackgroundColor: palette.bg,
         ),
         home: widget.state.agreed
@@ -471,7 +471,7 @@ class _MobileNavPill extends StatelessWidget {
                               slot.$2,
                               size: slot.$1 == activeTab ? 19 : 18,
                               color: slot.$1 == activeTab
-                                  ? BrandColors.cherry
+                                  ? Colors.white
                                   : c.onPanel.withValues(alpha: 0.85),
                               semanticLabel: slot.$3,
                             ),
@@ -485,7 +485,7 @@ class _MobileNavPill extends StatelessWidget {
                                     ? FontWeight.w600
                                     : FontWeight.w500,
                                 color: slot.$1 == activeTab
-                                    ? BrandColors.cherry
+                                    ? Colors.white
                                     : c.onPanel.withValues(alpha: 0.82),
                               ),
                               maxLines: 1,

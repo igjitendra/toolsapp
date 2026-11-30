@@ -580,7 +580,7 @@ class ScanDrawEditor extends StatefulWidget {
 
 class _ScanDrawEditorState extends State<ScanDrawEditor> {
   static const _markupColors = [
-    '#FF5C34',
+    '#B91C1C',
     '#D92D20',
     '#1570EF',
     '#039855',
@@ -608,7 +608,7 @@ class _ScanDrawEditorState extends State<ScanDrawEditor> {
     _strokes = List<ScanStroke>.from(widget.shot.strokes);
     _shape = 'path';
     _width = widget.cleanup ? 0.022 : 0.008;
-    _color = widget.cleanup ? (widget.shot.bg ?? '#FFFFFF') : '#FF5C34';
+    _color = widget.cleanup ? (widget.shot.bg ?? '#FFFFFF') : '#B91C1C';
     _prepareBase();
   }
 

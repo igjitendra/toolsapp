@@ -530,7 +530,7 @@ class DocGlyph extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (label, bg, fg) = switch (kind) {
-      DocKind.pdf => ('PDF', const Color(0xFFFFE4DB), const Color(0xFFB83A1C)),
+      DocKind.pdf => ('PDF', const Color(0xFFFEE2E2), const Color(0xFF991B1B)),
       DocKind.docx => ('DOC', const Color(0xFFD7EFFF), const Color(0xFF1D4ED8)),
       DocKind.jpg => ('IMG', const Color(0xFFDCFCE7), const Color(0xFF15803D)),
       DocKind.zip => ('ZIP', const Color(0xFFF3E8FF), const Color(0xFF7E22CE)),
