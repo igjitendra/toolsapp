@@ -172,10 +172,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const GroupLabel('About'),
         GroupCard(
           children: [
-            const ListRow(
+            ListRow(
               title: 'App',
               value: 'ProCscTools 3.0.0',
-              leading: MdiIcon(Mdi.informationOutline, size: 20),
+              leading: ClipRRect(
+                borderRadius: BorderRadius.circular(7),
+                child: Image.asset(
+                  'assets/icon/app_icon.jpg',
+                  width: 24,
+                  height: 24,
+                  fit: BoxFit.cover,
+                ),
+              ),
             ),
             const ListRow(
               title: 'PDF engine',

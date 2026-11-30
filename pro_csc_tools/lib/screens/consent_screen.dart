@@ -139,19 +139,13 @@ Page detection, OCR and compression are approximate by nature. Verify outputs be
                     constraints: const BoxConstraints(maxWidth: 460),
                     child: Column(
                       children: [
-                        GlowSurface(
-                          colors: c.hero,
-                          radius: 26,
-                          child: const SizedBox(
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(24),
+                          child: Image.asset(
+                            'assets/icon/app_icon.jpg',
                             width: 84,
                             height: 84,
-                            child: Center(
-                              child: MdiIcon(
-                                Mdi.filePdfBox,
-                                size: 46,
-                                color: Colors.white,
-                              ),
-                            ),
+                            fit: BoxFit.cover,
                           ),
                         ),
                         const SizedBox(height: 18),

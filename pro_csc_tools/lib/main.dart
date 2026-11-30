@@ -232,15 +232,13 @@ class _DesktopSidebar extends StatelessWidget {
         children: [
           Row(
             children: [
-              GlowSurface(
-                colors: c.hero,
-                radius: 12,
-                child: const SizedBox(
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.asset(
+                  'assets/icon/app_icon.jpg',
                   width: 38,
                   height: 38,
-                  child: Center(
-                    child: MdiIcon(Mdi.filePdfBox, size: 22, color: Colors.white),
-                  ),
+                  fit: BoxFit.cover,
                 ),
               ),
               const SizedBox(width: 10),
