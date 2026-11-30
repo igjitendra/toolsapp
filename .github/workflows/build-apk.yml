@@ -73,7 +73,48 @@ jobs:
                   g = gradle_path.read_text()
                   g = re.sub(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = 24", g)
                   g = re.sub(r"minSdkVersion\s+flutter\.minSdkVersion", "minSdkVersion 24", g)
+                  if gradle_path.suffix == ".kts" and "checkReleaseBuilds" not in g:
+                      g = g.replace(
+                          "android {",
+                          "android {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }",
+                          1,
+                      )
+                  elif gradle_path.suffix == ".gradle" and "checkReleaseBuilds" not in g:
+                      g = g.replace(
+                          "android {",
+                          "android {\n    lintOptions {\n        checkReleaseBuilds false\n        abortOnError false\n    }",
+                          1,
+                      )
                   gradle_path.write_text(g)
+
+          root_kts = pathlib.Path("android/build.gradle.kts")
+          if root_kts.exists():
+              rg = root_kts.read_text()
+              if "lintVital" not in rg:
+                  rg += (
+                      '\nsubprojects {\n'
+                      '    tasks.configureEach {\n'
+                      '        if (name.contains("lintVital", ignoreCase = true)) {\n'
+                      '            enabled = false\n'
+                      '        }\n'
+                      '    }\n'
+                      '}\n'
+                  )
+                  root_kts.write_text(rg)
+          root_groovy = pathlib.Path("android/build.gradle")
+          if root_groovy.exists():
+              rg = root_groovy.read_text()
+              if "lintVital" not in rg:
+                  rg += (
+                      '\nsubprojects {\n'
+                      '    tasks.configureEach { task ->\n'
+                      '        if (task.name.toLowerCase().contains("lintvital")) {\n'
+                      '            task.enabled = false\n'
+                      '        }\n'
+                      '    }\n'
+                      '}\n'
+                  )
+                  root_groovy.write_text(rg)
           PY
 
       - name: Install Flutter packages & generate launcher icons

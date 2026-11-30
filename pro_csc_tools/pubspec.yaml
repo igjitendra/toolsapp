@@ -14,7 +14,7 @@ dependencies:
     path: packages/pro_csc_core
 
   archive: ^4.0.7
-  camera: ^0.11.3+1
+  camera: ^0.12.2
   cross_file: ^0.3.4+2
   crypto: ^3.0.6
   file_picker: ^13.4.0
