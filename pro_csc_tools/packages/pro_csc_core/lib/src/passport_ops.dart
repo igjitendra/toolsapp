@@ -267,9 +267,9 @@ Uint8List imageToRgbaBytes(img.Image im) {
   final rgba = Uint8List(im.width * im.height * 4);
   var i = 0;
   for (final p in im) {
-    rgba[i++] = p.r.toInt().clamp(0, 255);
-    rgba[i++] = p.g.toInt().clamp(0, 255);
-    rgba[i++] = p.b.toInt().clamp(0, 255);
+    rgba[i++] = p.r.toInt().clamp(0, 255).toInt();
+    rgba[i++] = p.g.toInt().clamp(0, 255).toInt();
+    rgba[i++] = p.b.toInt().clamp(0, 255).toInt();
     rgba[i++] = 255;
   }
   return rgba;
@@ -653,7 +653,7 @@ void _applyBorderFloodMask(img.Image im, Uint8List mask, double tolerance) {
             mask[idx + w - 1] +
             mask[idx + w] +
             mask[idx + w + 1];
-        feathered[idx] = (sum / 10).round().clamp(0, 255);
+        feathered[idx] = (sum / 10).round().clamp(0, 255).toInt();
       }
     }
   }

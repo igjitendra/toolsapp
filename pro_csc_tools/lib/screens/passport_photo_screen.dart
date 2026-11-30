@@ -184,7 +184,7 @@ class _PassportPhotoScreenState extends State<PassportPhotoScreen> {
   }
 
   _PhotoSlot? get _current =>
-      _slots.isEmpty ? null : _slots[_activeSlot.clamp(0, _slots.length - 1)];
+      _slots.isEmpty ? null : _slots[_activeSlot.clamp(0, _slots.length - 1).toInt()];
 
   void _syncControllers(_PhotoSlot slot) {
     _nameCtrl.text = slot.opts.personName;
@@ -734,7 +734,7 @@ class _PassportPhotoScreenState extends State<PassportPhotoScreen> {
           ),
           onSubmitted: (v) {
             final n = int.tryParse(v.trim());
-            Navigator.of(ctx).pop(n == null ? null : (n <= 0 ? -1 : n.clamp(1, 200)));
+            Navigator.of(ctx).pop(n == null ? null : (n <= 0 ? -1 : n.clamp(1, 200).toInt()));
           },
         ),
         actions: [
@@ -752,7 +752,7 @@ class _PassportPhotoScreenState extends State<PassportPhotoScreen> {
               if (n == null) {
                 Navigator.of(ctx).pop();
               } else {
-                Navigator.of(ctx).pop(n <= 0 ? -1 : n.clamp(1, 200));
+                Navigator.of(ctx).pop(n <= 0 ? -1 : n.clamp(1, 200).toInt());
               }
             },
             child: Text('Apply', style: AppType.label(c.accent)),
@@ -1330,7 +1330,7 @@ class _PassportPhotoScreenState extends State<PassportPhotoScreen> {
       marginMm: 5.0,
       slotCopies: [for (final s in activeSlots) s.copies],
     );
-    final pageIdx = _sheetPage.clamp(0, math.max(0, plan.pageCount - 1));
+    final pageIdx = _sheetPage.clamp(0, math.max(0, plan.pageCount - 1)).toInt();
     final pagePlacements =
         plan.pages.isEmpty ? const <PrintSheetPlacement>[] : plan.pages[pageIdx];
 
@@ -2392,7 +2392,7 @@ class _PassportPhotoScreenState extends State<PassportPhotoScreen> {
                   } else if (slot.copies == 0) {
                     slot.copies = maxPerSheet + 1;
                   } else {
-                    slot.copies = (slot.copies + 1).clamp(1, 200);
+                    slot.copies = (slot.copies + 1).clamp(1, 200).toInt();
                   }
                   _sheetPage = 0;
                 }),
