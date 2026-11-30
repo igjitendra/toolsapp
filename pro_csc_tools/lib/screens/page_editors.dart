@@ -9,6 +9,7 @@ import '../app/icons.dart';
 import '../app/kit.dart';
 import '../app/state.dart';
 import '../app/theme.dart';
+import '../engine/native_bridge.dart';
 import '../engine/platform_services.dart';
 import 'tool_screen.dart';
 
@@ -994,9 +995,11 @@ class _CropResizeEditorState extends State<_CropResizeEditor> {
             ),
             const Spacer(),
             TextButton(
-              onPressed: () {
+              onPressed: () async {
                 if (imgBytes == null) return;
-                final found = autoCropImageMargin(imgBytes);
+                final found = await NativeAndroid.detectAutoCropBitmapBytes(imgBytes) ??
+                    autoCropImageMargin(imgBytes);
+                if (!mounted) return;
                 if (found != null) {
                   setBox(found);
                   setState(() => _note = 'Trimmed margins on page ${st.index + 1}.');

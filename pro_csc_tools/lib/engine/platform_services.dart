@@ -4,7 +4,6 @@ import 'dart:typed_data';
 
 import 'package:cross_file/cross_file.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:image_picker/image_picker.dart' hide PickedFile;
 import 'package:path/path.dart' as p;
@@ -13,7 +12,7 @@ import 'package:pro_csc_core/pro_csc_core.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-const MethodChannel _nativeChannel = MethodChannel('com.procsctools.toolsapp/native');
+import 'native_bridge.dart';
 
 class PlatformFiles {
   static Future<List<PickedFile>> _pickCustom({
@@ -199,13 +198,14 @@ class PlatformPdfSecurity {
       }
     }
 
-    try {
-      final result = await _nativeChannel.invokeMethod<Uint8List>('encryptPdf', {
-        'bytes': pdfBytes,
-        'password': password,
-      });
-      if (result != null) return result;
-    } catch (_) {}
+    if (NativeAndroid.available) {
+      final out = await NativeAndroid.runSingleInOut(
+        pdfBytes,
+        'setPasswordFile',
+        {'password': password},
+      );
+      if (out != null) return out;
+    }
 
     failUser(
       Platform.isLinux
@@ -216,7 +216,7 @@ class PlatformPdfSecurity {
 }
 
 /// Cross-platform offline OCR service:
-/// - Android / iOS: native channel (ML Kit / Vision)
+/// - Android: native channel (ML Kit TextRecognition + PdfBox invisible text layer)
 /// - macOS / Linux: `tesseract` CLI producing searchable PDF or text if installed
 class OcrService {
   Future<Uint8List> makeSearchablePdf(
@@ -225,6 +225,11 @@ class OcrService {
     required Future<Uint8List> Function(int pageIndex) renderPage,
     required Future<List<(double, double)>> Function() pageSizes,
   }) async {
+    if (NativeAndroid.available) {
+      final out = await NativeAndroid.runSingleInOut(pdfBytes, 'ocrPdfFile', const {});
+      if (out != null) return out;
+    }
+
     final existingTexts = await extractTexts(pdfBytes);
     final alreadySearchable = existingTexts.every(
       (t) => t.replaceAll(RegExp(r'\s+'), '').length >= 50,
@@ -233,16 +238,6 @@ class OcrService {
       failUser(
         'This PDF already has text on every page. Open it in the viewer to select and copy it.',
       );
-    }
-
-    // Try native mobile OCR first (Android ML Kit / iOS Vision).
-    if (Platform.isAndroid || Platform.isIOS) {
-      try {
-        final res = await _nativeChannel.invokeMethod<Uint8List>('ocrPdf', {
-          'bytes': pdfBytes,
-        });
-        if (res != null) return res;
-      } catch (_) {}
     }
 
     // Desktop (`tesseract` CLI): renders pages and builds a multi-page searchable PDF.

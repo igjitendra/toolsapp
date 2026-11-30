@@ -47,9 +47,13 @@ jobs:
           rm -f test/widget_test.dart
           git checkout -- lib pubspec.yaml README.md analysis_options.yaml
 
-      - name: Configure ProCscTools Android manifest & minSdk
+      - name: Configure ProCscTools Android manifest, minSdk & native engines
         working-directory: pro_csc_tools
         run: |
+          mkdir -p android/app/src/main/kotlin/com/procsctools/toolsapp
+          cp -r android_native/kotlin/com/procsctools/toolsapp/. android/app/src/main/kotlin/com/procsctools/toolsapp/
+          cat android_native/proguard-rules.pro >> android/app/proguard-rules.pro
+
           python3 - <<'PY'
           import pathlib, re
 
@@ -65,6 +69,25 @@ jobs:
               m = m.replace("<application", f"{inject}\n    <application", 1)
           manifest.write_text(m)
 
+          deps_kts = """
+          dependencies {
+              implementation("org.opencv:opencv:4.12.0")
+              implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+              implementation("com.google.mlkit:text-recognition:16.0.1")
+              implementation("com.google.zxing:core:3.5.3")
+              implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+          }
+          """
+          deps_groovy = """
+          dependencies {
+              implementation 'org.opencv:opencv:4.12.0'
+              implementation 'com.tom-roush:pdfbox-android:2.0.27.0'
+              implementation 'com.google.mlkit:text-recognition:16.0.1'
+              implementation 'com.google.zxing:core:3.5.3'
+              implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+          }
+          """
+
           for gradle_path in [
               pathlib.Path("android/app/build.gradle.kts"),
               pathlib.Path("android/app/build.gradle"),
@@ -73,18 +96,39 @@ jobs:
                   g = gradle_path.read_text()
                   g = re.sub(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = 24", g)
                   g = re.sub(r"minSdkVersion\s+flutter\.minSdkVersion", "minSdkVersion 24", g)
-                  if gradle_path.suffix == ".kts" and "checkReleaseBuilds" not in g:
-                      g = g.replace(
-                          "android {",
-                          "android {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }",
-                          1,
-                      )
-                  elif gradle_path.suffix == ".gradle" and "checkReleaseBuilds" not in g:
-                      g = g.replace(
-                          "android {",
-                          "android {\n    lintOptions {\n        checkReleaseBuilds false\n        abortOnError false\n    }",
-                          1,
-                      )
+                  if gradle_path.suffix == ".kts":
+                      if "checkReleaseBuilds" not in g:
+                          g = g.replace(
+                              "android {",
+                              "android {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n    packaging {\n        jniLibs {\n            useLegacyPackaging = true\n            pickFirsts += \"lib/**/libc++_shared.so\"\n        }\n    }",
+                              1,
+                          )
+                      if "proguard-rules.pro" not in g and "signingConfig" in g:
+                          minify = "\n            isMinifyEnabled = true" if "isMinifyEnabled" not in g else ""
+                          g = re.sub(
+                              r'(release\s*\{)',
+                              rf'\1{minify}\n            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")',
+                              g,
+                              count=1,
+                          )
+                      if "org.opencv:opencv" not in g:
+                          g += deps_kts
+                  else:
+                      if "checkReleaseBuilds" not in g:
+                          g = g.replace(
+                              "android {",
+                              "android {\n    lintOptions {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n    packagingOptions {\n        jniLibs {\n            useLegacyPackaging = true\n            pickFirsts += ['lib/**/libc++_shared.so']\n        }\n    }",
+                              1,
+                          )
+                      if "proguard-rules.pro" not in g:
+                          g = re.sub(
+                              r'(release\s*\{)',
+                              r"\1\n            minifyEnabled true\n            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'",
+                              g,
+                              count=1,
+                          )
+                      if "org.opencv:opencv" not in g:
+                          g += deps_groovy
                   gradle_path.write_text(g)
 
           root_kts = pathlib.Path("android/build.gradle.kts")

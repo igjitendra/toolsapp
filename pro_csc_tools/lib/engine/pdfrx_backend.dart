@@ -8,6 +8,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:pdfrx/pdfrx.dart';
 import 'package:pro_csc_core/pro_csc_core.dart';
 
+import 'native_bridge.dart';
 import 'platform_services.dart';
 
 /// Cross-platform PDF backend powered by `pdfrx` (PDFium on Android, iOS, macOS, Linux)
@@ -101,42 +102,62 @@ class PdfrxBackend implements PdfBackend {
   }
 
   @override
-  Future<List<String>> extractPageTexts(Uint8List pdfBytes) =>
-      _withDoc(pdfBytes, (d) async {
-        final out = <String>[];
-        for (final p in d.pages) {
-          final raw = await p.loadText();
-          out.add(raw?.fullText ?? '');
-        }
-        return out;
-      });
+  Future<List<String>> extractPageTexts(Uint8List pdfBytes) async {
+    if (NativeAndroid.available) {
+      final raw = await NativeAndroid.runRead<List<Object?>>(pdfBytes, 'extractPageTextsFile');
+      if (raw != null) return [for (final s in raw) s?.toString() ?? ''];
+    }
+    return _withDoc(pdfBytes, (d) async {
+      final out = <String>[];
+      for (final p in d.pages) {
+        final raw = await p.loadText();
+        out.add(raw?.fullText ?? '');
+      }
+      return out;
+    });
+  }
 
   @override
-  Future<List<(String, int)>> extractBookmarks(Uint8List pdfBytes) =>
-      _withDoc(pdfBytes, (d) async {
-        final outline = await d.loadOutline();
-        final marks = <(String, int)>[];
-        void walk(List<PdfOutlineNode> nodes) {
-          for (final n in nodes) {
-            final pageNum = n.dest?.pageNumber;
-            if (pageNum != null && pageNum >= 1 && pageNum <= d.pages.length) {
-              marks.add((
-                n.title.trim().isEmpty
-                    ? 'Section ${marks.length + 1}'
-                    : n.title.trim(),
-                pageNum - 1,
-              ));
-            }
-            if (n.children.isNotEmpty) walk(n.children);
+  Future<List<(String, int)>> extractBookmarks(Uint8List pdfBytes) async {
+    if (NativeAndroid.available) {
+      final raw = await NativeAndroid.runRead<List<Object?>>(pdfBytes, 'extractBookmarksFile');
+      if (raw != null) {
+        return [
+          for (final item in raw)
+            if (item is Map)
+              (item['title']?.toString() ?? 'Section', (item['pageIndex'] as num?)?.toInt() ?? 0),
+        ];
+      }
+    }
+    return _withDoc(pdfBytes, (d) async {
+      final outline = await d.loadOutline();
+      final marks = <(String, int)>[];
+      void walk(List<PdfOutlineNode> nodes) {
+        for (final n in nodes) {
+          final pageNum = n.dest?.pageNumber;
+          if (pageNum != null && pageNum >= 1 && pageNum <= d.pages.length) {
+            marks.add((
+              n.title.trim().isEmpty
+                  ? 'Section ${marks.length + 1}'
+                  : n.title.trim(),
+              pageNum - 1,
+            ));
           }
+          if (n.children.isNotEmpty) walk(n.children);
         }
+      }
 
-        walk(outline);
-        return marks;
-      });
+      walk(outline);
+      return marks;
+    });
+  }
 
   @override
   Future<Uint8List> mergePdfs(List<NamedBytes> files) async {
+    if (NativeAndroid.available) {
+      final out = await NativeAndroid.runMultiInOut(files, 'mergePdfsFile', const {});
+      if (out != null) return out;
+    }
     final docs = <PdfDocument>[];
     try {
       for (final f in files) {
@@ -158,6 +179,14 @@ class PdfrxBackend implements PdfBackend {
 
   @override
   Future<Uint8List> alternatePdfs(List<NamedBytes> files, bool reverse) async {
+    if (NativeAndroid.available) {
+      final out = await NativeAndroid.runMultiInOut(
+        files,
+        'alternatePdfsFile',
+        {'reverse': reverse},
+      );
+      if (out != null) return out;
+    }
     final docs = <PdfDocument>[];
     try {
       for (final f in files) {
@@ -194,8 +223,15 @@ class PdfrxBackend implements PdfBackend {
     Uint8List pdfBytes,
     List<List<int>> groups,
     List<String> names,
-  ) =>
-      _withDoc(pdfBytes, (src) async {
+  ) async {
+    if (NativeAndroid.available) {
+      final out = await NativeAndroid.runSplitOut(pdfBytes, 'splitByGroupsFile', {
+        'groups': groups,
+        'names': names,
+      });
+      if (out != null) return out;
+    }
+    return _withDoc(pdfBytes, (src) async {
         final out = <NamedBytes>[];
         for (var i = 0; i < groups.length; i++) {
           final doc = await PdfDocument.createNew(sourceName: '${names[i]}.pdf');
@@ -208,9 +244,14 @@ class PdfrxBackend implements PdfBackend {
         }
         return out;
       });
+  }
 
   @override
   Future<List<NamedBytes>> splitHalf(Uint8List pdfBytes, String mode) async {
+    if (NativeAndroid.available) {
+      final out = await NativeAndroid.runSplitOut(pdfBytes, 'splitHalfFile', {'mode': mode});
+      if (out != null) return out;
+    }
     if (mode == 'file') {
       return _withDoc(pdfBytes, (src) async {
         final n = src.pages.length;
@@ -271,6 +312,10 @@ class PdfrxBackend implements PdfBackend {
 
   @override
   Future<List<NamedBytes>> splitBySize(Uint8List pdfBytes, String maxMb) async {
+    if (NativeAndroid.available) {
+      final out = await NativeAndroid.runSplitOut(pdfBytes, 'splitBySizeFile', {'maxMb': maxMb});
+      if (out != null) return out;
+    }
     final limit = ((double.tryParse(maxMb) ?? 0) * 1024 * 1024).round();
     if (limit <= 0) failUser('Enter a size limit in MB.');
     return _withDoc(pdfBytes, (src) async {
@@ -311,6 +356,12 @@ class PdfrxBackend implements PdfBackend {
   Future<Uint8List> organizePages(Uint8List pdfBytes, List<PageOrder> all) async {
     final kept = all.where((o) => !o.deleted).toList();
     if (kept.isEmpty) failUser('Keep at least one page.');
+    if (NativeAndroid.available) {
+      final out = await NativeAndroid.runSingleInOut(pdfBytes, 'organizePagesFile', {
+        'orders': [for (final o in all) o.toJson()],
+      });
+      if (out != null) return out;
+    }
 
     // Fast path when no per-page extra rotation is requested.
     if (kept.every((o) => o.rot % 360 == 0)) {
@@ -352,8 +403,15 @@ class PdfrxBackend implements PdfBackend {
     Uint8List pdfBytes,
     int angle,
     String pagesSpec,
-  ) =>
-      _withDoc(pdfBytes, (src) async {
+  ) async {
+    if (NativeAndroid.available) {
+      final out = await NativeAndroid.runSingleInOut(pdfBytes, 'rotatePagesFile', {
+        'angle': angle,
+        'pagesSpec': pagesSpec,
+      });
+      if (out != null) return out;
+    }
+    return _withDoc(pdfBytes, (src) async {
         final sel = pagesSpec.trim().isEmpty
             ? {for (var i = 0; i < src.pages.length; i++) i}
             : parseRanges(pagesSpec, src.pages.length).expand((g) => g).toSet();
@@ -363,10 +421,15 @@ class PdfrxBackend implements PdfBackend {
         ];
         return organizePages(pdfBytes, order);
       });
+  }
 
   @override
-  Future<Uint8List> flipPages(Uint8List pdfBytes, String axis) =>
-      _withDoc(pdfBytes, (src) async {
+  Future<Uint8List> flipPages(Uint8List pdfBytes, String axis) async {
+    if (NativeAndroid.available) {
+      final out = await NativeAndroid.runSingleInOut(pdfBytes, 'flipPagesFile', {'axis': axis});
+      if (out != null) return out;
+    }
+    return _withDoc(pdfBytes, (src) async {
         final out = pw.Document();
         for (final p in src.pages) {
           var im = await _renderRawImage(p, 2000);
@@ -383,6 +446,7 @@ class PdfrxBackend implements PdfBackend {
         }
         return Uint8List.fromList(await out.save());
       });
+  }
 
   static const Map<String, (int, int)> _gridMap = {
     '2': (2, 1),
@@ -400,6 +464,12 @@ class PdfrxBackend implements PdfBackend {
   ) async {
     final grid = _gridMap[perSheet];
     if (grid == null) failUser('Choose 2, 4, 6, 9 or 16 pages per sheet.');
+    final native = await NativeAndroid.runSingleInOut(
+      pdfBytes,
+      'nUpPagesFile',
+      {'perSheet': perSheet, 'lines': lines},
+    );
+    if (native != null) return native;
     final (c0, r0) = grid;
 
     return _withDoc(pdfBytes, (src) async {
@@ -463,8 +533,8 @@ class PdfrxBackend implements PdfBackend {
           ),
         );
       }
-      return Uint8List.fromList(await out.save());
-    });
+        return Uint8List.fromList(await out.save());
+      });
   }
 
   @override
@@ -473,8 +543,14 @@ class PdfrxBackend implements PdfBackend {
     String mode,
     String sizeName,
     Map<String, List<double>> boxes,
-  ) =>
-      _withDoc(pdfBytes, (src) async {
+  ) async {
+    final native = await NativeAndroid.runSingleInOut(
+      pdfBytes,
+      'cropOrResizeFile',
+      {'mode': mode, 'sizeName': sizeName, 'boxes': boxes},
+    );
+    if (native != null) return native;
+    return _withDoc(pdfBytes, (src) async {
         if (mode == 'crop' && boxes.isEmpty) {
           failUser('Pull a page’s corners in, or tap Auto crop, to choose what to keep.');
         }
@@ -525,14 +601,17 @@ class PdfrxBackend implements PdfBackend {
         }
         return Uint8List.fromList(await out.save());
       });
+  }
 
   @override
   Future<Uint8List> fillAndSign(
     Uint8List pdfBytes,
     List<SignItem> items,
     Map<String, Uint8List> images,
-  ) =>
-      _withDoc(pdfBytes, (src) async {
+  ) async {
+    final native = await NativeAndroid.fillAndSign(pdfBytes, items, images);
+    if (native != null) return native;
+    return _withDoc(pdfBytes, (src) async {
         final out = pw.Document();
         for (var i = 0; i < src.pages.length; i++) {
           final p = src.pages[i];
@@ -556,6 +635,7 @@ class PdfrxBackend implements PdfBackend {
         }
         return Uint8List.fromList(await out.save());
       });
+  }
 
   pw.Widget _buildSignOverlay(
     SignItem it,
@@ -610,6 +690,12 @@ class PdfrxBackend implements PdfBackend {
     if (text.isEmpty) {
       failUser('Watermarks can only use Latin letters, numbers and common symbols.');
     }
+    final native = await NativeAndroid.runSingleInOut(
+      pdfBytes,
+      'watermarkFile',
+      {'text': text, 'opacity': opacity, 'scale': scale},
+    );
+    if (native != null) return native;
     return _withDoc(pdfBytes, (src) async {
       final out = pw.Document();
       for (final p in src.pages) {
@@ -643,8 +729,8 @@ class PdfrxBackend implements PdfBackend {
           ),
         );
       }
-      return Uint8List.fromList(await out.save());
-    });
+        return Uint8List.fromList(await out.save());
+      });
   }
 
   @override
@@ -652,8 +738,14 @@ class PdfrxBackend implements PdfBackend {
     Uint8List pdfBytes,
     String position,
     String format,
-  ) =>
-      _withDoc(pdfBytes, (src) async {
+  ) async {
+    final native = await NativeAndroid.runSingleInOut(
+      pdfBytes,
+      'pageNumbersFile',
+      {'position': position, 'format': format},
+    );
+    if (native != null) return native;
+    return _withDoc(pdfBytes, (src) async {
         final out = pw.Document();
         final total = src.pages.length;
         for (var i = 0; i < total; i++) {
@@ -698,13 +790,20 @@ class PdfrxBackend implements PdfBackend {
         }
         return Uint8List.fromList(await out.save());
       });
+  }
 
   @override
   Future<Uint8List> redact(
     Uint8List pdfBytes,
     Map<String, List<List<double>>> boxes,
-  ) =>
-      _withDoc(pdfBytes, (src) async {
+  ) async {
+    final native = await NativeAndroid.runSingleInOut(
+      pdfBytes,
+      'redactFile',
+      {'boxes': boxes},
+    );
+    if (native != null) return native;
+    return _withDoc(pdfBytes, (src) async {
         final out = pw.Document();
         for (var i = 0; i < src.pages.length; i++) {
           final p = src.pages[i];
@@ -736,6 +835,7 @@ class PdfrxBackend implements PdfBackend {
         }
         return Uint8List.fromList(await out.save());
       });
+  }
 
   static const Map<int, int> _maxSideByQuality = {80: 0, 60: 2000, 35: 1400};
 
@@ -744,8 +844,14 @@ class PdfrxBackend implements PdfBackend {
     Uint8List pdfBytes,
     int quality, {
     int? maxSide,
-  }) =>
-      _withDoc(pdfBytes, (src) async {
+  }) async {
+    final native = await NativeAndroid.runSingleInOut(
+      pdfBytes,
+      'compressFile',
+      {'quality': quality, 'maxSide': maxSide},
+    );
+    if (native != null) return native;
+    return _withDoc(pdfBytes, (src) async {
         final targetSide = maxSide ?? (_maxSideByQuality[quality] ?? 1800);
         final out = pw.Document();
         for (final p in src.pages) {
@@ -767,9 +873,16 @@ class PdfrxBackend implements PdfBackend {
         final result = Uint8List.fromList(await out.save());
         return result.length < pdfBytes.length ? result : pdfBytes;
       });
+  }
 
   @override
   Future<Uint8List> compressToSize(Uint8List pdfBytes, String targetMb) async {
+    final native = await NativeAndroid.runSingleInOut(
+      pdfBytes,
+      'compressToSizeFile',
+      {'targetMb': targetMb},
+    );
+    if (native != null) return native;
     final target = ((double.tryParse(targetMb) ?? 0) * 1024 * 1024).round();
     if (target <= 0) failUser('Enter the size to fit under, in MB.');
     if (pdfBytes.length <= target) return pdfBytes;
@@ -793,6 +906,8 @@ class PdfrxBackend implements PdfBackend {
 
   @override
   Future<bool> isEncrypted(Uint8List pdfBytes) async {
+    final native = await NativeAndroid.runRead<bool>(pdfBytes, 'isEncryptedFile');
+    if (native != null) return native;
     try {
       final doc = await PdfDocument.openData(pdfBytes);
       await doc.dispose();
@@ -804,6 +919,9 @@ class PdfrxBackend implements PdfBackend {
 
   @override
   Future<Uint8List?> unlockPdf(Uint8List pdfBytes, String password) async {
+    if (NativeAndroid.available) {
+      return NativeAndroid.unlockPdf(pdfBytes, password);
+    }
     try {
       final src = await PdfDocument.openData(
         pdfBytes,
@@ -827,6 +945,8 @@ class PdfrxBackend implements PdfBackend {
 
   @override
   Future<Uint8List> removePassword(Uint8List pdfBytes) async {
+    final native = await NativeAndroid.runSingleInOut(pdfBytes, 'removePasswordFile', {});
+    if (native != null) return native;
     final unlocked = await unlockPdf(pdfBytes, '');
     return unlocked ?? pdfBytes;
   }
@@ -840,8 +960,19 @@ class PdfrxBackend implements PdfBackend {
   }
 
   @override
-  Future<Map<String, String>> readMetadata(Uint8List pdfBytes) async =>
-      readBasicPdfInfo(pdfBytes);
+  Future<Map<String, String>> readMetadata(Uint8List pdfBytes) async {
+    final native = await NativeAndroid.runRead<Map<Object?, Object?>>(
+      pdfBytes,
+      'readMetadataFile',
+    );
+    if (native != null) {
+      return {
+        for (final e in native.entries)
+          if (e.key != null) e.key.toString(): e.value?.toString() ?? '',
+      };
+    }
+    return readBasicPdfInfo(pdfBytes);
+  }
 
   @override
   Future<Uint8List> writeMetadata(
@@ -850,8 +981,19 @@ class PdfrxBackend implements PdfBackend {
     required String author,
     required String subject,
     required String keywords,
-  }) =>
-      _withDoc(pdfBytes, (src) async {
+  }) async {
+    final native = await NativeAndroid.runSingleInOut(
+      pdfBytes,
+      'writeMetadataFile',
+      {
+        'title': title,
+        'author': author,
+        'subject': subject,
+        'keywords': keywords,
+      },
+    );
+    if (native != null) return native;
+    return _withDoc(pdfBytes, (src) async {
         final out = pw.Document(
           title: title.trim().isEmpty ? null : title.trim(),
           author: author.trim().isEmpty ? null : author.trim(),
@@ -871,6 +1013,7 @@ class PdfrxBackend implements PdfBackend {
         }
         return Uint8List.fromList(await out.save());
       });
+  }
 
   @override
   Future<List<NamedBytes>> pdfToImages(
@@ -896,8 +1039,14 @@ class PdfrxBackend implements PdfBackend {
   Future<Uint8List> removeBlankPages(
     Uint8List pdfBytes, {
     bool removeDuplicates = false,
-  }) =>
-      _withDoc(pdfBytes, (src) async {
+  }) async {
+    final native = await NativeAndroid.runSingleInOut(
+      pdfBytes,
+      'removeBlankPagesFile',
+      {'removeDuplicates': removeDuplicates},
+    );
+    if (native != null) return native;
+    return _withDoc(pdfBytes, (src) async {
         final kept = <PdfPage>[];
         final seenHashes = <String>{};
         for (var i = 0; i < src.pages.length; i++) {
@@ -920,6 +1069,7 @@ class PdfrxBackend implements PdfBackend {
           await out.dispose();
         }
       });
+  }
 
   @override
   Future<Uint8List> stampQrOnPdf(
@@ -928,6 +1078,12 @@ class PdfrxBackend implements PdfBackend {
     String corner,
   ) async {
     if (data.trim().isEmpty) failUser('Enter text or a URL for the QR code.');
+    final native = await NativeAndroid.runSingleInOut(
+      pdfBytes,
+      'stampQrOnPdfFile',
+      {'data': data.trim(), 'corner': corner},
+    );
+    if (native != null) return native;
     return _withDoc(pdfBytes, (src) async {
       final out = pw.Document();
       final align = switch (corner) {
