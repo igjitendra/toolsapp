@@ -13,7 +13,7 @@ dependencies:
   image: ^4.5.4
   path: ^1.9.1
   pdf: ^3.13.1
-  qr: ^4.0.0
+  qr: ^3.0.3
 
 dev_dependencies:
   lints: ^5.0.0
