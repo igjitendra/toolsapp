@@ -1,0 +1,57 @@
+name: pro_csc_tools
+description: ProCscTools — Cross-platform offline PDF suite & document scanner for Android, iOS, macOS, and Linux.
+publish_to: none
+version: 3.0.0+1
+
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+  flutter: '>=3.24.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  pro_csc_core:
+    path: packages/pro_csc_core
+
+  archive: ^4.0.7
+  camera: ^0.11.3+1
+  cross_file: ^0.3.4+2
+  crypto: ^3.0.6
+  file_picker: ^13.4.0
+  google_sign_in: ^7.2.0
+  http: ^1.3.0
+  image: ^4.5.4
+  image_picker: ^1.2.4
+  path: ^1.9.1
+  path_provider: ^2.1.5
+  pdf: ^3.13.1
+  pdfrx: ^3.2.0
+  qr: ^4.0.0
+  share_plus: ^13.3.1
+  url_launcher: ^6.3.3
+
+dev_dependencies:
+  flutter_lints: ^5.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/models/docaligner_lc100.onnx
+  fonts:
+    - family: Poppins
+      fonts:
+        - asset: assets/fonts/poppins_regular.ttf
+          weight: 400
+        - asset: assets/fonts/poppins_medium.ttf
+          weight: 500
+        - asset: assets/fonts/poppins_semibold.ttf
+          weight: 600
+    - family: Caveat
+      fonts:
+        - asset: assets/fonts/caveat.ttf
+          weight: 400
+    - family: Mdi
+      fonts:
+        - asset: assets/fonts/mdi.ttf

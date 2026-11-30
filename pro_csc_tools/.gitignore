@@ -1,0 +1,10 @@
+.dart_tool/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+packages/pro_csc_core/.dart_tool/
+packages/pro_csc_core/build/
+.DS_Store
+*.iml
+.idea/

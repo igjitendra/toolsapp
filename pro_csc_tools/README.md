@@ -1,0 +1,56 @@
+# ProCscTools (Dart + Flutter)
+
+Cross-platform **ProCscTools** PDF suite & document scanner built in **Dart** and **Flutter**, targeting **Android, iOS, macOS, and Linux** from a single codebase.
+
+## Project Structure
+
+```text
+pro_csc_tools/
+├── packages/pro_csc_core/   # Pure Dart core: 30-tool catalog, PDF geometry, workflow engine,
+│                            # DOCX/ZIP/QR/Image-to-PDF generators, storage, 3-way Drive sync, unit tests
+├── lib/
+│   ├── app/                 # Theme (Tangerine / Black Cherry / Cool Blue), MDI icons, UI kit, AppState
+│   ├── engine/              # PdfrxBackend (PDFium across Android/iOS/macOS/Linux) & platform bridges
+│   └── screens/             # Home, Tool runner, Page editors, Scanner, Review, Files, Viewer, Settings
+└── assets/                  # Poppins, Caveat, Material Design Icons fonts + DocAligner ONNX model
+```
+
+## 30 Tools Included
+
+- **Capture**: Scan Document (camera on Android/iOS + photo import across all 4 platforms, auto-crop, filters, cleanup/markup, searchable PDF export)
+- **Combine & split**: Merge PDFs, Alternate & Mix PDF, Split PDF, Split by Text, Split by Bookmarks, Split in Half, Split by Size, PDF to ZIP
+- **Arrange pages**: Organize Pages, Rotate PDF, Flip PDF, Multiple Pages Per Sheet (2/4/6/9/16-up), Crop & Resize, Remove Blank/Duplicate Pages
+- **Fill & mark up**: Fill & Sign, Add Watermark, Add Page Numbers, Redact PDF, Edit PDF Details, QR Stamp on PDF
+- **Protect & shrink**: Compress PDF (level or target MB), OCR Scanned PDF, Remove Password, Set Password
+- **Convert & compare**: Images to PDF, PDF to Images (JPG/PNG), PDF to Text / Markdown, PDF to Word (.docx), Compare PDFs
+- **Automate**: PDF Workflow Builder (chain tools sequentially)
+
+## Platform Setup & Build Instructions
+
+On a machine with **Flutter 3.24+** (and Xcode for iOS/macOS, Android Studio/SDK for Android, GTK/Clang/CMake for Linux):
+
+1. **Generate platform runner folders** (Android, iOS, macOS, Linux) in `pro_csc_tools/`:
+   ```bash
+   cd pro_csc_tools
+   flutter create . --platforms=android,ios,macos,linux --project-name pro_csc_tools --org com.sammyi57
+   flutter pub get
+   ```
+2. **Run pure-Dart core unit tests**:
+   ```bash
+   cd packages/pro_csc_core
+   dart pub get
+   dart test
+   ```
+3. **Run & build the Flutter app**:
+   ```bash
+   flutter run -d linux      # Linux desktop
+   flutter run -d macos      # macOS desktop
+   flutter run -d android    # Android phone
+   flutter run -d ios        # iOS device/simulator
+   ```
+
+## Optional Platform Dependencies
+
+- **Linux OCR & Password Encryption**: install `tesseract-ocr` and `qpdf` (`sudo apt install tesseract-ocr qpdf`) for offline desktop OCR and PDF encryption.
+- **macOS OCR & Password Encryption**: `brew install tesseract qpdf`.
+- **Google Drive Sync**: configure OAuth client credentials for Android/iOS/macOS in `google_sign_in`, and a Desktop OAuth client for Linux.
