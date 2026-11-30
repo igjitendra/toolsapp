@@ -126,7 +126,12 @@ class _FilesScreenState extends State<FilesScreen> {
           ),
           Text(activeFolderName, style: AppType.largeTitle(c.ink)),
         ] else ...[
-          Text('Files', style: AppType.largeTitle(c.ink)),
+          Row(
+            children: [
+              Expanded(child: Text('Files', style: AppType.largeTitle(c.ink))),
+              HeaderScanButton(onTap: widget.onOpenScanner),
+            ],
+          ),
           Text(
             switch (_place) {
               _Place.saved => all.isEmpty

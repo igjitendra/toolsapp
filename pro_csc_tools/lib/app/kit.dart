@@ -659,6 +659,37 @@ class BackHeader extends StatelessWidget {
   }
 }
 
+class HeaderScanButton extends StatelessWidget {
+  final VoidCallback onTap;
+  const HeaderScanButton({super.key, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PaletteScope.of(context);
+    return TapBounce(
+      scaleTo: 0.92,
+      borderRadius: BorderRadius.circular(999),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        decoration: BoxDecoration(
+          color: c.accentSoft,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: c.accent.withValues(alpha: 0.35)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            MdiIcon(Mdi.cameraPlusOutline, size: 19, color: c.accent),
+            const SizedBox(width: 6),
+            Text('Scan', style: AppType.label(c.accent)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class EmptyState extends StatelessWidget {
   final Widget graphic;
   final String title;

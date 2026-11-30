@@ -142,7 +142,10 @@ class _MainShell extends StatelessWidget {
           onEditScan: (id) => _openScanner(context, scanId: id),
           onOpenScanner: () => _openScanner(context),
         ),
-      AppTab.settings => SettingsScreen(appState: appState),
+      AppTab.settings => SettingsScreen(
+          appState: appState,
+          onOpenScanner: () => _openScanner(context),
+        ),
     };
 
     if (wide) {
@@ -194,7 +197,6 @@ class _MainShell extends StatelessWidget {
                   _MobileNavPill(
                     activeTab: appState.activeTab,
                     onSelectTab: appState.setTab,
-                    onOpenScan: () => _openScanner(context),
                   ),
                 ],
               ),
@@ -394,26 +396,23 @@ class _ResumeBar extends StatelessWidget {
 class _MobileNavPill extends StatelessWidget {
   final AppTab activeTab;
   final ValueChanged<AppTab> onSelectTab;
-  final VoidCallback onOpenScan;
 
   const _MobileNavPill({
     required this.activeTab,
     required this.onSelectTab,
-    required this.onOpenScan,
   });
 
   @override
   Widget build(BuildContext context) {
     final c = PaletteScope.of(context);
-    final slots = <(AppTab?, int, String)>[
+    const slots = <(AppTab, int, String)>[
       (AppTab.tools, Mdi.viewGridOutline, 'Tools'),
-      (null, Mdi.cameraPlusOutline, 'Scan'),
       (AppTab.files, Mdi.folderOutline, 'Files'),
       (AppTab.settings, Mdi.cogOutline, 'Settings'),
     ];
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 28),
+      padding: const EdgeInsets.symmetric(horizontal: 46),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(999),
         child: BackdropFilter(
@@ -433,13 +432,13 @@ class _MobileNavPill extends StatelessWidget {
                     child: TapBounce(
                       scaleTo: 0.88,
                       borderRadius: BorderRadius.circular(999),
-                      onTap: () => slot.$1 == null ? onOpenScan() : onSelectTab(slot.$1!),
+                      onTap: () => onSelectTab(slot.$1),
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 220),
                         height: double.infinity,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: slot.$1 != null && activeTab == slot.$1
+                          color: activeTab == slot.$1
                               ? c.accent
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(999),

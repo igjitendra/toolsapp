@@ -75,7 +75,14 @@ class _HomeScreenState extends State<HomeScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 140),
       children: [
-        Text('ProCscTools', style: AppType.largeTitle(c.ink)),
+        Row(
+          children: [
+            Expanded(
+              child: Text('ProCscTools', style: AppType.largeTitle(c.ink)),
+            ),
+            HeaderScanButton(onTap: widget.onOpenScanner),
+          ],
+        ),
         Text(
           '${allTools.length} tools. Everything runs offline on your device.',
           style: AppType.small(c.sub),

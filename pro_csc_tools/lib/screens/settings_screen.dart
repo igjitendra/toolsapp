@@ -10,7 +10,12 @@ import 'consent_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   final AppState appState;
-  const SettingsScreen({super.key, required this.appState});
+  final VoidCallback onOpenScanner;
+  const SettingsScreen({
+    super.key,
+    required this.appState,
+    required this.onOpenScanner,
+  });
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -40,7 +45,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 140),
       children: [
-        Text('Settings', style: AppType.largeTitle(c.ink)),
+        Row(
+          children: [
+            Expanded(child: Text('Settings', style: AppType.largeTitle(c.ink))),
+            HeaderScanButton(onTap: widget.onOpenScanner),
+          ],
+        ),
         const GroupLabel('Appearance', first: true),
         Row(
           children: [
