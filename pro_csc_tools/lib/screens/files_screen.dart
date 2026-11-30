@@ -345,7 +345,7 @@ class _FilesScreenState extends State<FilesScreen> {
                 AppBtn(
                   'Browse tools',
                   kind: BtnKind.secondary,
-                  onTap: () => widget.appState.setTab(AppTab.tools),
+                  onTap: () => widget.appState.setTab(AppTab.allTools),
                 ),
               ],
             ],

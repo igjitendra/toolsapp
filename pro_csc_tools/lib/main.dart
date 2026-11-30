@@ -8,6 +8,7 @@ import 'app/icons.dart';
 import 'app/kit.dart';
 import 'app/state.dart';
 import 'app/theme.dart';
+import 'screens/all_tools_screen.dart';
 import 'screens/consent_screen.dart';
 import 'screens/files_screen.dart';
 import 'screens/home_screen.dart';
@@ -136,6 +137,11 @@ class _MainShell extends StatelessWidget {
           onOpenScanner: () => _openScanner(context),
           onOpenViewer: (p, n) => _openViewer(context, p, n),
         ),
+      AppTab.allTools => AllToolsScreen(
+          appState: appState,
+          onOpenTool: (id) => _openTool(context, id),
+          onOpenScanner: () => _openScanner(context),
+        ),
       AppTab.files => FilesScreen(
           appState: appState,
           onOpenViewer: (p, n) => _openViewer(context, p, n),
@@ -248,7 +254,8 @@ class _DesktopSidebar extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 22),
-          _sideNavItem(c, Mdi.viewGridOutline, 'Tools', appState.activeTab == AppTab.tools, () => appState.setTab(AppTab.tools)),
+          _sideNavItem(c, Mdi.homeOutline, 'Home', appState.activeTab == AppTab.tools, () => appState.setTab(AppTab.tools)),
+          _sideNavItem(c, Mdi.viewGridOutline, 'All Tools', appState.activeTab == AppTab.allTools, () => appState.setTab(AppTab.allTools)),
           _sideNavItem(c, Mdi.folderOutline, 'Files', appState.activeTab == AppTab.files, () => appState.setTab(AppTab.files)),
           _sideNavItem(c, Mdi.cogOutline, 'Settings', appState.activeTab == AppTab.settings, () => appState.setTab(AppTab.settings)),
           const SizedBox(height: 16),
@@ -406,19 +413,20 @@ class _MobileNavPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = PaletteScope.of(context);
     const slots = <(AppTab, int, String)>[
-      (AppTab.tools, Mdi.viewGridOutline, 'Tools'),
+      (AppTab.tools, Mdi.homeOutline, 'Home'),
+      (AppTab.allTools, Mdi.viewGridOutline, 'All Tools'),
       (AppTab.files, Mdi.folderOutline, 'Files'),
       (AppTab.settings, Mdi.cogOutline, 'Settings'),
     ];
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 46),
+      padding: const EdgeInsets.symmetric(horizontal: 22),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(999),
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
           child: Container(
-            height: 62,
+            height: 64,
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
               color: c.panel.withValues(alpha: c.dark ? 0.65 : 0.78),
@@ -443,13 +451,34 @@ class _MobileNavPill extends StatelessWidget {
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(999),
                         ),
-                        child: MdiIcon(
-                          slot.$2,
-                          size: slot.$1 == activeTab ? 20 : 19,
-                          color: slot.$1 == activeTab
-                              ? BrandColors.cherry
-                              : c.onPanel.withValues(alpha: 0.85),
-                          semanticLabel: slot.$3,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            MdiIcon(
+                              slot.$2,
+                              size: slot.$1 == activeTab ? 19 : 18,
+                              color: slot.$1 == activeTab
+                                  ? BrandColors.cherry
+                                  : c.onPanel.withValues(alpha: 0.85),
+                              semanticLabel: slot.$3,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              slot.$3,
+                              style: TextStyle(
+                                fontFamily: 'Poppins',
+                                fontSize: 10,
+                                fontWeight: slot.$1 == activeTab
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                                color: slot.$1 == activeTab
+                                    ? BrandColors.cherry
+                                    : c.onPanel.withValues(alpha: 0.82),
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
                         ),
                       ),
                     ),

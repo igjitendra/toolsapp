@@ -7,7 +7,7 @@ import 'package:pro_csc_core/pro_csc_core.dart';
 import '../engine/pdfrx_backend.dart';
 import '../engine/platform_services.dart';
 
-enum AppTab { tools, files, settings }
+enum AppTab { tools, allTools, files, settings }
 
 class AppState extends ChangeNotifier {
   late final StorageManager storage;
