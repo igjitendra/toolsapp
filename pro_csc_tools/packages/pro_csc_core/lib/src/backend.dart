@@ -186,6 +186,7 @@ Future<List<ToolOutput>> runWorkflow(
   List<NamedBytes> files,
   List<WorkflowStep> steps,
 ) async {
+  if (files.isEmpty) failUser('Choose at least one PDF first.');
   if (steps.isEmpty) failUser('Add at least one step.');
   var cur = files
       .map((f) => NamedBytes(stripPdfExt(f.name), f.bytes))
@@ -203,8 +204,13 @@ Future<List<ToolOutput>> runWorkflow(
       if (tool.step != null) ...tool.step!.fixed,
     };
     if (tool.input == ToolInputKind.pdfs) {
+      final minReq = tool.minInputs ?? 2;
+      if (cur.length < minReq) {
+        failUser('Add at least $minReq PDFs to run "${tool.stepTitle}".');
+      }
       final base = cur.first.name;
       final outs = await tool.run(backend, cur, mergedOpts);
+      if (outs.isEmpty) failUser('No output files were produced by "${tool.stepTitle}".');
       cur = outs.map((o) => NamedBytes('$base-${o.name}', o.bytes)).toList();
       continue;
     }
@@ -220,6 +226,7 @@ Future<List<ToolOutput>> runWorkflow(
         );
       }
     }
+    if (next.isEmpty) failUser('No output files were produced by "${tool.stepTitle}".');
     cur = next;
   }
 
@@ -311,9 +318,11 @@ final List<ToolDef> allTools = [
     run: (b, files, o) async {
       final bytes = files.first.bytes;
       final total = await b.pageCount(bytes);
+      if (total <= 0) failUser('This PDF has no pages.');
       final groups = o.str('mode') == 'ranges'
           ? parseRanges(o.str('ranges'), total)
           : [for (var i = 0; i < total; i++) [i]];
+      if (groups.isEmpty) failUser('No pages selected to split.');
       final names = groups
           .map((g) => g.length > 1
               ? 'pages-${g.first + 1}-${g.last + 1}'
@@ -376,7 +385,12 @@ final List<ToolDef> allTools = [
     run: (b, files, _) async {
       final bytes = files.first.bytes;
       final total = await b.pageCount(bytes);
-      final marks = await b.extractBookmarks(bytes);
+      if (total <= 0) failUser('This PDF has no pages.');
+      final rawMarks = await b.extractBookmarks(bytes);
+      final marks = [
+        for (final m in rawMarks)
+          if (m.$2 >= 0 && m.$2 < total) m,
+      ];
       if (marks.isEmpty) failUser('This PDF has no bookmarks to split by.');
       final sorted = [...marks]..sort((a, b) => a.$2.compareTo(b.$2));
       if (sorted.first.$2 > 0) sorted.insert(0, ('Front matter', 0));
@@ -392,6 +406,9 @@ final List<ToolDef> allTools = [
         if (start >= end) continue;
         groups.add([for (var p = start; p < end; p++) p]);
         names.add(uniq[i].$1);
+      }
+      if (groups.isEmpty) {
+        failUser('This PDF has no bookmarks pointing to valid page ranges.');
       }
       final parts = await b.splitByGroups(bytes, groups, names);
       return parts.map((p) => ToolOutput(p.name, p.bytes)).toList();
@@ -466,9 +483,16 @@ final List<ToolDef> allTools = [
     noPreview: true,
     run: (b, files, o) async {
       final raw = (o['order'] as List?) ?? const [];
-      final order = raw
-          .map((e) => PageOrder.fromJson((e as Map).cast<String, Object?>()))
-          .toList();
+      final List<PageOrder> order;
+      if (raw.isEmpty) {
+        final count = await b.pageCount(files.first.bytes);
+        if (count <= 0) failUser('This PDF has no pages.');
+        order = [for (var i = 0; i < count; i++) PageOrder(index: i)];
+      } else {
+        order = raw
+            .map((e) => PageOrder.fromJson((e as Map).cast<String, Object?>()))
+            .toList();
+      }
       return [ToolOutput('organized', await b.organizePages(files.first.bytes, order))];
     },
   ),
@@ -869,17 +893,19 @@ final List<ToolDef> allTools = [
       SegOpt('quality', 'Resolution', [('1200', 'Standard'), ('2200', 'High')], '2200'),
     ],
     run: (b, files, o) async {
+      final fmt = o.str('format', 'jpg').toLowerCase() == 'png' ? 'png' : 'jpg';
       final imgs = await b.pdfToImages(
         files.first.bytes,
-        o.str('format', 'jpg'),
+        fmt,
         o.str('quality', '2200'),
       );
+      if (imgs.isEmpty) failUser('This PDF has no pages.');
       if (imgs.length == 1) {
         return [
           ToolOutput(
             'page-1',
             imgs.first.bytes,
-            ext: o.str('format', 'jpg'),
+            ext: fmt,
           ),
         ];
       }
@@ -899,8 +925,12 @@ final List<ToolDef> allTools = [
       SegOpt('format', 'Format', [('txt', 'Plain Text'), ('md', 'Markdown')], 'md'),
     ],
     run: (b, files, o) async {
-      final fmt = o.str('format', 'md');
+      final fmt = o.str('format', 'md') == 'txt' ? 'txt' : 'md';
       final pages = await b.extractPageTexts(files.first.bytes);
+      if (pages.isEmpty) failUser('This PDF has no pages.');
+      if (pages.every((t) => t.trim().isEmpty)) {
+        failUser('No selectable text found on these pages. Run OCR Scanned PDF first if it is scanned.');
+      }
       final buf = StringBuffer();
       for (var i = 0; i < pages.length; i++) {
         if (fmt == 'md') {
@@ -932,6 +962,7 @@ final List<ToolDef> allTools = [
     run: (b, files, _) async {
       final bytes = files.first.bytes;
       final texts = await b.extractPageTexts(bytes);
+      if (texts.isEmpty) failUser('This PDF has no pages.');
       final sizes = await b.pageSizes(bytes);
       final docPages = <DocxPageContent>[];
       for (var i = 0; i < texts.length; i++) {
@@ -980,6 +1011,9 @@ final List<ToolDef> allTools = [
       if (files.length < 2) failUser('Pick two PDFs to compare.');
       final pagesA = await b.extractPageTexts(files[0].bytes);
       final pagesB = await b.extractPageTexts(files[1].bytes);
+      if (pagesA.isEmpty || pagesB.isEmpty) {
+        failUser('Both PDFs must have at least one page to compare.');
+      }
       final md = compareTextPages(files[0].name, pagesA, files[1].name, pagesB);
       if (o.str('output', 'pdf') == 'md') {
         return [ToolOutput('diff', Uint8List.fromList(utf8.encode(md)), ext: 'md')];

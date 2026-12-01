@@ -484,7 +484,12 @@ class _ScannerScreenState extends State<ScannerScreen> {
       await ctrl.setFlashMode(_flash);
       final x = await ctrl.takePicture();
       await _addPhotoFile(x.path, _kind);
-    } catch (_) {
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Capture failed: $e')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
       await _syncStream();
@@ -492,16 +497,23 @@ class _ScannerScreenState extends State<ScannerScreen> {
   }
 
   Future<void> _importPhotos() async {
-    final picked = await PlatformFiles.pickImages(multi: _retakePage == null);
-    if (picked.isEmpty) return;
+    if (_busy) return;
     setState(() => _busy = true);
     try {
+      final picked = await PlatformFiles.pickImages(multi: _retakePage == null);
+      if (picked.isEmpty) return;
       final asKind = _kind == 'id' ? 'card' : _kind;
       for (final f in picked) {
         await _addPhotoFile(f.path, asKind);
       }
       if (mounted && _doc.pages.isNotEmpty) {
         setState(() => _captureMode = false);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not import photo: $e')),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -692,18 +704,53 @@ class _ScannerScreenState extends State<ScannerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_captureMode && _doc.pages.isNotEmpty) {
-      return ReviewScreen(
-        doc: _doc,
-        onUpdateDoc: _updateDoc,
-        onClose: _leave,
-        onSave: _exportPdf,
-        saving: _saving,
-        onAddMore: () => _setCaptureMode(true),
-        onRetake: (p) => _setCaptureMode(true, retake: p),
-      );
-    }
+    final showReview = !_captureMode && _doc.pages.isNotEmpty;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (_captureMode && _doc.pages.isNotEmpty) {
+          _setCaptureMode(false);
+        } else {
+          _leave();
+        }
+      },
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 280),
+        switchInCurve: const Cubic(0.22, 1.0, 0.36, 1.0),
+        switchOutCurve: Curves.easeIn,
+        transitionBuilder: (child, anim) => FadeTransition(
+          opacity: anim,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0.06, 0),
+              end: Offset.zero,
+            ).animate(anim),
+            child: child,
+          ),
+        ),
+        child: showReview
+            ? KeyedSubtree(
+                key: const ValueKey('review'),
+                child: ReviewScreen(
+                  doc: _doc,
+                  onUpdateDoc: _updateDoc,
+                  onClose: _leave,
+                  onSave: _exportPdf,
+                  saving: _saving,
+                  onAddMore: () => _setCaptureMode(true),
+                  onRetake: (p) => _setCaptureMode(true, retake: p),
+                ),
+              )
+            : KeyedSubtree(
+                key: const ValueKey('capture'),
+                child: _buildCaptureScaffold(),
+              ),
+      ),
+    );
+  }
 
+  Widget _buildCaptureScaffold() {
     final hasMobileCamera = _camera != null && _camera!.value.isInitialized;
     final pv = hasMobileCamera ? _camera!.value.previewSize : null;
     final rot = _camera?.description.sensorOrientation ?? 90;
@@ -888,10 +935,13 @@ class _ScannerScreenState extends State<ScannerScreen> {
                           ),
                         ),
                       ),
-                    if (_shutterFlash)
-                      IgnorePointer(
-                        child: Container(color: Colors.white.withValues(alpha: 0.65)),
+                    IgnorePointer(
+                      child: AnimatedOpacity(
+                        opacity: _shutterFlash ? 0.65 : 0.0,
+                        duration: const Duration(milliseconds: 140),
+                        child: Container(color: Colors.white),
                       ),
+                    ),
                     if (_autoCapture && _steadyProgress > 0.08 && _idFront == null)
                       Positioned(
                         top: 14,

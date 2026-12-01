@@ -352,25 +352,45 @@ class _PassportPhotoScreenState extends State<PassportPhotoScreen> {
     _scheduleSlotRender(slot, targetWidthPx: 420);
   }
 
-  Future<void> _pickPhotos({bool camera = false}) async {
+  Future<void> _pickPhotos({
+    bool camera = false,
+    bool useFileBrowser = false,
+  }) async {
     if (_loadingPhotos) return;
-    final rawFiles = <(String name, Uint8List bytes)>[];
-
-    if (camera && (Platform.isAndroid || Platform.isIOS)) {
-      final x = await ImagePicker().pickImage(source: ImageSource.camera);
-      if (x != null) {
-        rawFiles.add((p.basename(x.path), await File(x.path).readAsBytes()));
-      }
-    } else {
-      final picked = await PlatformFiles.pickImages(multi: true);
-      for (final f in picked) {
-        rawFiles.add((f.name, await File(f.path).readAsBytes()));
-      }
-    }
-    if (rawFiles.isEmpty) return;
-
-    setState(() => _loadingPhotos = true);
+    setState(() {
+      _loadingPhotos = true;
+      _statusMsg = '';
+    });
     try {
+      final rawFiles = <(String name, Uint8List bytes)>[];
+
+      if (camera && (Platform.isAndroid || Platform.isIOS)) {
+        final x = await ImagePicker().pickImage(source: ImageSource.camera);
+        if (x != null) {
+          final bytes = await x.readAsBytes();
+          if (bytes.isNotEmpty) {
+            rawFiles.add((
+              x.name.isNotEmpty ? x.name : p.basename(x.path),
+              bytes,
+            ));
+          }
+        }
+      } else {
+        final picked = useFileBrowser
+            ? await PlatformFiles.pickImageFiles(multi: true)
+            : await PlatformFiles.pickImages(multi: true);
+        for (final f in picked) {
+          final file = File(f.path);
+          if (file.existsSync()) {
+            final bytes = await file.readAsBytes();
+            if (bytes.isNotEmpty) {
+              rawFiles.add((f.name, bytes));
+            }
+          }
+        }
+      }
+      if (rawFiles.isEmpty) return;
+
       final today = formatDay(DateTime.now().millisecondsSinceEpoch);
       final baseW = _slots.isNotEmpty ? _slots.first.opts.widthMm : 35.0;
       final baseH = _slots.isNotEmpty ? _slots.first.opts.heightMm : 45.0;
@@ -446,7 +466,13 @@ class _PassportPhotoScreenState extends State<PassportPhotoScreen> {
         }
       }
     } catch (e) {
-      if (mounted) setState(() => _statusMsg = e.toString());
+      if (mounted) {
+        final msg = 'Could not load photo: $e';
+        setState(() => _statusMsg = msg);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(msg)),
+        );
+      }
     } finally {
       if (mounted) setState(() => _loadingPhotos = false);
     }
@@ -529,6 +555,13 @@ class _PassportPhotoScreenState extends State<PassportPhotoScreen> {
             ),
           ),
           SimpleDialogOption(
+            onPressed: () => Navigator.of(ctx).pop('files'),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Text('Browse Device Files (JPG/PNG)', style: AppType.item(c.ink)),
+            ),
+          ),
+          SimpleDialogOption(
             onPressed: () => Navigator.of(ctx).pop('camera'),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
@@ -540,6 +573,8 @@ class _PassportPhotoScreenState extends State<PassportPhotoScreen> {
     );
     if (src == 'gallery') {
       await _pickPhotos(camera: false);
+    } else if (src == 'files') {
+      await _pickPhotos(useFileBrowser: true);
     } else if (src == 'camera') {
       await _pickPhotos(camera: true);
     }
@@ -1098,30 +1133,56 @@ class _PassportPhotoScreenState extends State<PassportPhotoScreen> {
 
   Widget _buildEmptySource(AppPalette c) {
     return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
-        child: EmptyState(
-          graphic: const ToolArtTile('passportPhoto', size: 84),
-          title: 'Passport Photo Studio',
-          subtitle:
-              'Crop to exact 35×45 mm or 2×2 in, change background, add border & Name+DOP, and print multiple people on 4×6 or A4 sheets.',
-          actions: [
-            AppBtn(
-              _loadingPhotos ? 'Loading Photos…' : 'Choose Photos from Device',
-              icon: Mdi.imageMultipleOutline,
-              kind: BtnKind.accent,
-              busy: _loadingPhotos,
-              onTap: () => _pickPhotos(camera: false),
-            ),
-            if (Platform.isAndroid || Platform.isIOS)
-              AppBtn(
-                'Take Photo with Camera',
-                icon: Mdi.cameraOutline,
-                kind: BtnKind.secondary,
-                busy: _loadingPhotos,
-                onTap: () => _pickPhotos(camera: true),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              EmptyState(
+                graphic: const ToolArtTile('passportPhoto', size: 84),
+                title: 'Passport Photo Studio',
+                subtitle:
+                    'Crop to exact 35×45 mm or 2×2 in, change background, add border & Name+DOP, and print multiple people on 4×6 or A4 sheets.',
+                actions: [
+                  AppBtn(
+                    _loadingPhotos
+                        ? 'Loading Photos…'
+                        : 'Choose Photos from Gallery',
+                    icon: Mdi.imageMultipleOutline,
+                    kind: BtnKind.accent,
+                    busy: _loadingPhotos,
+                    onTap: () => _pickPhotos(camera: false),
+                  ),
+                  AppBtn(
+                    'Browse Device Files',
+                    icon: Mdi.folderOutline,
+                    kind: BtnKind.secondary,
+                    busy: _loadingPhotos,
+                    onTap: () => _pickPhotos(useFileBrowser: true),
+                  ),
+                  if (Platform.isAndroid || Platform.isIOS)
+                    AppBtn(
+                      'Take Photo with Camera',
+                      icon: Mdi.cameraOutline,
+                      kind: BtnKind.secondary,
+                      busy: _loadingPhotos,
+                      onTap: () => _pickPhotos(camera: true),
+                    ),
+                ],
               ),
-          ],
+              if (_statusMsg.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Text(
+                    _statusMsg,
+                    style: AppType.small(c.accent),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

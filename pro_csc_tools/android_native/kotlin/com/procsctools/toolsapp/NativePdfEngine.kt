@@ -104,13 +104,19 @@ object NativePdfEngine {
     .filter { it.code in 0x20..0x7E || it.code in 0xA0..0xFF }
 
   private fun parseRanges(str: String, n: Int): List<List<Int>> {
+    if (n <= 0) fail("This PDF has no pages.")
     val parts = str.split(',').map { it.trim() }.filter { it.isNotEmpty() }
     if (parts.isEmpty()) fail("Enter page ranges, e.g. 1-3, 5")
     return parts.map { part ->
       val ab = part.split('-').map { it.trim() }
-      val start = max(1, ab[0].toIntOrNull() ?: 1)
-      val end = min(n, if (ab.size < 2) start else ab[1].toIntOrNull() ?: n)
-      if (start > end) fail("\"$part\" is outside pages 1–$n")
+      if (ab.size > 2 || ab[0].isEmpty()) fail("Invalid range \"$part\". Use e.g. 1-3, 5.")
+      val rawStart = ab[0].toIntOrNull() ?: fail("Invalid range \"$part\".")
+      val rawEnd = if (ab.size == 2 && ab[1].isNotEmpty()) {
+        ab[1].toIntOrNull() ?: fail("Invalid range \"$part\".")
+      } else null
+      val start = max(1, rawStart)
+      val end = min(n, if (ab.size < 2) start else (rawEnd ?: n))
+      if (rawStart < 1 || start > end) fail("\"$part\" is outside pages 1–$n")
       (start - 1 until end).toList()
     }
   }
@@ -182,7 +188,8 @@ object NativePdfEngine {
 
   private fun PDDocument.embedShown(p: PDPage): Shown {
     val cb = p.cropBox
-    val form = PDFormXObject(PDStream(this, p.contents, COSName.FLATE_DECODE))
+    val stream = p.contents ?: java.io.ByteArrayInputStream(ByteArray(0))
+    val form = PDFormXObject(PDStream(this, stream, COSName.FLATE_DECODE))
     form.resources = p.resources ?: PDResources()
     form.bBox = PDRectangle(cb.lowerLeftX, cb.lowerLeftY, cb.width, cb.height)
     form.setMatrix(AffineTransform.getTranslateInstance(-cb.lowerLeftX.toDouble(), -cb.lowerLeftY.toDouble()))
@@ -230,18 +237,21 @@ object NativePdfEngine {
 
   fun removePassword(path: String, outPath: String) {
     loadPdf(path).use { doc ->
+      if (doc.numberOfPages <= 0) fail("This PDF has no pages.")
       doc.isAllSecurityToBeRemoved = true
       doc.save(File(outPath))
     }
   }
 
   fun setPassword(path: String, password: String, outPath: String) {
+    if (password.isEmpty()) fail("Enter a password.")
     val doc = try {
       PDDocument.load(File(path))
     } catch (_: InvalidPasswordException) {
       fail("This PDF already has a password.")
     }
     doc.use {
+      if (it.numberOfPages <= 0) fail("This PDF has no pages.")
       if (it.isEncrypted) fail("This PDF already has a password.")
       it.protect(StandardProtectionPolicy(password, password, AccessPermission()).apply { encryptionKeyLength = 256 })
       it.save(File(outPath))
@@ -259,29 +269,35 @@ object NativePdfEngine {
 
   fun extractBookmarks(path: String): List<Map<String, Any>> = loadPdf(path).use { src ->
     val marks = ArrayList<Map<String, Any>>()
-    var item = src.documentCatalog.documentOutline?.firstChild
     var guard = 0
-    while (item != null && guard++ < 10000) {
-      val page = runCatching { item.findDestinationPage(src) }.getOrNull()
-      val idx = page?.let { src.pages.indexOf(it) } ?: -1
-      if (idx >= 0) {
-        marks.add(
-          mapOf(
-            "title" to (item.title?.takeIf { it.isNotBlank() } ?: "Section ${marks.size + 1}"),
-            "pageIndex" to idx,
-          ),
-        )
+    fun walk(startItem: com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem?) {
+      var item = startItem
+      while (item != null && guard++ < 10000) {
+        val page = runCatching { item.findDestinationPage(src) }.getOrNull()
+        val idx = page?.let { src.pages.indexOf(it) } ?: -1
+        if (idx >= 0) {
+          marks.add(
+            mapOf(
+              "title" to (item.title?.takeIf { it.isNotBlank() } ?: "Section ${marks.size + 1}"),
+              "pageIndex" to idx,
+            ),
+          )
+        }
+        walk(item.firstChild)
+        item = item.nextSibling
       }
-      item = item.nextSibling
     }
+    walk(src.documentCatalog.documentOutline?.firstChild)
     marks
   }
 
   fun mergePdfs(paths: List<String>, outPath: String) {
+    if (paths.isEmpty()) fail("Pick at least one PDF.")
     val sources = paths.map { loadPdf(it) }
     try {
       PDDocument().use { out ->
         for (src in sources) for (p in src.pages) out.adopt(p)
+        if (out.numberOfPages == 0) fail("These PDFs have no pages.")
         out.save(File(outPath))
       }
     } finally {
@@ -290,6 +306,7 @@ object NativePdfEngine {
   }
 
   fun alternatePdfs(paths: List<String>, reverse: Boolean, outPath: String) {
+    if (paths.isEmpty()) fail("Pick at least two PDFs.")
     val sources = paths.map { loadPdf(it) }
     try {
       val stacks = sources.mapIndexed { i, src ->
@@ -298,6 +315,7 @@ object NativePdfEngine {
       PDDocument().use { out ->
         val maxLen = stacks.maxOfOrNull { it.size } ?: 0
         for (i in 0 until maxLen) for (s in stacks) s.getOrNull(i)?.let { out.adopt(it) }
+        if (out.numberOfPages == 0) fail("These PDFs have no pages.")
         out.save(File(outPath))
       }
     } finally {
@@ -323,6 +341,7 @@ object NativePdfEngine {
     val dir = File(outDir).apply { mkdirs() }
     loadPdf(path).use { src ->
       val n = src.numberOfPages
+      if (n <= 0) fail("This PDF has no pages.")
       if (mode == "file") {
         if (n < 2) fail("Need at least 2 pages to split in half.")
         val h = (n + 1) / 2
@@ -356,11 +375,12 @@ object NativePdfEngine {
   }
 
   fun splitBySize(ctx: Context, path: String, maxMb: String, outDir: String): List<Map<String, String>> {
-    val limit = ((maxMb.toDoubleOrNull() ?: 0.0) * 1024 * 1024).toLong()
+    val limit = ((maxMb.trim().toDoubleOrNull() ?: 0.0) * 1024 * 1024).toLong()
     if (limit <= 0L) fail("Enter a size limit in MB.")
     val dir = File(outDir).apply { mkdirs() }
     val outList = ArrayList<Map<String, String>>()
     loadPdf(path).use { src ->
+      if (src.numberOfPages <= 0) fail("This PDF has no pages.")
       var cur = ArrayList<Int>()
       var partIdx = 1
       val tmp = File(ctx.cacheDir, "split-probe-${System.currentTimeMillis()}.pdf")
@@ -397,11 +417,15 @@ object NativePdfEngine {
     val kept = orders.filter { (it["del"] as? Boolean) != true }
     if (kept.isEmpty()) fail("Keep at least one page.")
     loadPdf(path).use { src ->
+      if (src.numberOfPages <= 0) fail("This PDF has no pages.")
       PDDocument().use { out ->
         for (o in kept) {
-          val idx = (o["i"] as Number).toInt()
+          val idx = (o["i"] as? Number)?.toInt() ?: fail("Invalid page index.")
+          if (idx !in 0 until src.numberOfPages) fail("Page ${idx + 1} is out of range.")
           val rot = (o["rot"] as? Number)?.toInt() ?: 0
-          out.adopt(src.getPage(idx)).let { it.rotation = (it.rotation + rot) % 360 }
+          out.adopt(src.getPage(idx)).let {
+            it.rotation = (((it.rotation + rot) % 360) + 360) % 360
+          }
         }
         out.save(File(outPath))
       }
@@ -410,15 +434,22 @@ object NativePdfEngine {
 
   fun rotatePages(path: String, angle: Int, pagesSpec: String, outPath: String) {
     loadPdf(path).use { doc ->
+      if (doc.numberOfPages <= 0) fail("This PDF has no pages.")
       val sel = if (pagesSpec.isNotBlank()) parseRanges(pagesSpec, doc.numberOfPages).flatten().toSet()
       else (0 until doc.numberOfPages).toSet()
-      for (i in sel) doc.getPage(i).let { it.rotation = (it.rotation + angle) % 360 }
+      for (i in sel) {
+        doc.getPage(i).let { it.rotation = (((it.rotation + angle) % 360) + 360) % 360 }
+      }
       doc.save(File(outPath))
     }
   }
 
   fun flipPages(path: String, axis: String, outPath: String) {
+    if (axis != "h" && axis != "v" && axis != "both") {
+      fail("Choose Horizontal, Vertical, or Both.")
+    }
     loadPdf(path).use { src ->
+      if (src.numberOfPages <= 0) fail("This PDF has no pages.")
       PDDocument().use { out ->
         for (p in src.pages) {
           val e = out.embedShown(p)
@@ -438,13 +469,14 @@ object NativePdfEngine {
   fun nUpPages(path: String, perSheet: String, lines: Boolean, outPath: String) {
     val (c0, r0) = GRID[perSheet] ?: fail("Choose 2, 4, 6, 9 or 16 pages per sheet.")
     loadPdf(path).use { src ->
+      if (src.numberOfPages <= 0) fail("This PDF has no pages.")
       PDDocument().use { out ->
         val shown = src.pages.map { out.embedShown(it) }
         val m = 18f
         val portrait = A4
         val landscape = A4.second to A4.first
-        val w0 = shown.firstOrNull()?.shownW ?: 1f
-        val h0 = shown.firstOrNull()?.shownH ?: 1f
+        val w0 = shown.first().shownW.coerceAtLeast(1f)
+        val h0 = shown.first().shownH.coerceAtLeast(1f)
         data class L(val cols: Int, val rows: Int, val w: Float, val h: Float)
         val a = if (c0 > r0) L(c0, r0, landscape.first, landscape.second) else L(c0, r0, portrait.first, portrait.second)
         val b = if (c0 > r0) L(r0, c0, portrait.first, portrait.second) else L(r0, c0, landscape.first, landscape.second)
@@ -468,10 +500,12 @@ object NativePdfEngine {
                 }
               }
             }
-            val s = min((cw - 8) / e.shownW, (ch - 8) / e.shownH)
+            val ew = e.shownW.coerceAtLeast(1f)
+            val eh = e.shownH.coerceAtLeast(1f)
+            val s = min((cw - 8) / ew, (ch - 8) / eh)
             val col = k % cols
             val row = k / cols
-            cs!!.drawShown(e, m + col * cw + (cw - e.shownW * s) / 2, H - m - (row + 1) * ch + (ch - e.shownH * s) / 2, s)
+            cs!!.drawShown(e, m + col * cw + (cw - ew * s) / 2, H - m - (row + 1) * ch + (ch - eh * s) / 2, s)
           }
         } finally {
           cs?.close()
@@ -483,16 +517,24 @@ object NativePdfEngine {
 
   fun cropOrResize(path: String, mode: String, sizeName: String, boxes: Map<String, List<Double>>, outPath: String) {
     loadPdf(path).use { src ->
+      if (src.numberOfPages <= 0) fail("This PDF has no pages.")
       if (mode == "crop") {
-        if (boxes.isEmpty()) fail("Pull a page’s corners in, or tap Auto crop, to choose what to keep.")
+        var applied = 0
         src.pages.forEachIndexed { i, p ->
           val box = boxes[i.toString()] ?: return@forEachIndexed
           if (box.size < 4) return@forEachIndexed
+          val x0 = box[0].toFloat().coerceIn(0f, 1f)
+          val y0 = box[1].toFloat().coerceIn(0f, 1f)
+          val w0 = box[2].toFloat().coerceIn(0f, 1f - x0)
+          val h0 = box[3].toFloat().coerceIn(0f, 1f - y0)
           val cb = p.cropBox
-          val u = unrotate(box.map { it.toFloat() }, p.rot)
-          if (u[2] * cb.width < 1 || u[3] * cb.height < 1) fail("The crop on page ${i + 1} is too small.")
+          if (cb.width <= 0f || cb.height <= 0f) fail("Page ${i + 1} has an invalid size.")
+          val u = unrotate(listOf(x0, y0, w0, h0), p.rot)
+          if (u[2] * cb.width < 1f || u[3] * cb.height < 1f) fail("The crop on page ${i + 1} is too small.")
           p.cropBox = PDRectangle(cb.lowerLeftX + u[0] * cb.width, cb.lowerLeftY + u[1] * cb.height, u[2] * cb.width, u[3] * cb.height)
+          applied++
         }
+        if (applied == 0) fail("Pull a page’s corners in, or tap Auto crop, to choose what to keep.")
         src.save(File(outPath))
         return
       }
@@ -500,10 +542,12 @@ object NativePdfEngine {
       PDDocument().use { out ->
         for (p in src.pages) {
           val e = out.embedShown(p)
-          val (W, H) = if (e.shownW > e.shownH) b to a else a to b
-          val s = min(W / e.shownW, H / e.shownH)
+          val ew = e.shownW.coerceAtLeast(1f)
+          val eh = e.shownH.coerceAtLeast(1f)
+          val (W, H) = if (ew > eh) b to a else a to b
+          val s = min(W / ew, H / eh)
           val page = out.newPage(W, H)
-          out.draw(page) { drawShown(e, (W - e.shownW * s) / 2, (H - e.shownH * s) / 2, s) }
+          out.draw(page) { drawShown(e, (W - ew * s) / 2, (H - eh * s) / 2, s) }
         }
         out.save(File(outPath))
       }
@@ -517,7 +561,9 @@ object NativePdfEngine {
   }
 
   fun fillAndSign(path: String, items: List<Map<String, Any?>>, imagePaths: Map<String, String>, outPath: String) {
+    if (items.isEmpty()) fail("Add some text or a signature to a page first.")
     loadPdf(path).use { doc ->
+      if (doc.numberOfPages <= 0) fail("This PDF has no pages.")
       val embedded = HashMap<String, PDImageXObject>()
       val font = PDType1Font.HELVETICA
       for (it in items) {
@@ -527,10 +573,11 @@ object NativePdfEngine {
         val rot = p.rot
         val cb = p.cropBox
         val W = cb.width; val H = cb.height
+        if (W <= 0f || H <= 0f) continue
         val (dw, dh) = if (rot % 180 != 0) H to W else W to H
         val kind = it["kind"] as? String ?: "text"
-        val x = (it["x"] as? Number)?.toFloat() ?: 0.1f
-        val y = (it["y"] as? Number)?.toFloat() ?: 0.1f
+        val x = ((it["x"] as? Number)?.toFloat() ?: 0.1f).coerceIn(0f, 1f)
+        val y = ((it["y"] as? Number)?.toFloat() ?: 0.1f).coerceIn(0f, 1f)
         val angle = (it["angle"] as? Number)?.toFloat() ?: 0f
         val op = ((it["opacity"] as? Number)?.toFloat() ?: 1f).coerceIn(0.05f, 1f)
         if (kind == "image") {
@@ -549,8 +596,8 @@ object NativePdfEngine {
                 LosslessFactory.createFromImage(doc, BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: fail("Could not read image."))
             }.also { xObj -> embedded[uri] = xObj }
           } ?: continue
-          val w = ((it["w"] as? Number)?.toFloat() ?: 0.2f) * dw
-          val h = ((it["h"] as? Number)?.toFloat() ?: 0.1f) * dh
+          val w = ((it["w"] as? Number)?.toFloat() ?: 0.2f).coerceAtLeast(0.01f) * dw
+          val h = ((it["h"] as? Number)?.toFloat() ?: 0.1f).coerceAtLeast(0.01f) * dh
           val at = placeTurned(x, y, w, h, 0f, angle, rot, W, H)
           doc.draw(p) {
             alpha(op)
@@ -562,7 +609,7 @@ object NativePdfEngine {
         }
         val text = winAnsi(it["text"] as? String ?: "")
         if (text.isEmpty()) continue
-        val size = ((it["size"] as? Number)?.toFloat() ?: 0.028f) * dh
+        val size = ((it["size"] as? Number)?.toFloat() ?: 0.028f).coerceAtLeast(0.005f) * dh
         val at = placeTurned(x, y, font.getStringWidth(text) / 1000f * size, size, size * (1 - DESCENT), angle, rot, W, H)
         val (r, g, b) = hexRgb(it["color"] as? String)
         doc.draw(p) {
@@ -580,10 +627,12 @@ object NativePdfEngine {
     val text = winAnsi(typed).trim()
     if (text.isEmpty()) fail("Watermarks can only use Latin letters, numbers and common symbols.")
     loadPdf(path).use { doc ->
+      if (doc.numberOfPages <= 0) fail("This PDF has no pages.")
       val font = PDType1Font.HELVETICA_BOLD
       for (p in doc.pages) {
         val cb = p.cropBox
         val width = cb.width; val height = cb.height
+        if (width <= 0f || height <= 0f) continue
         val w1 = font.getStringWidth(text) / 1000f
         val k = if (scale > 0) scale.toFloat() else 1f
         val size = min(110f * k, hypot(width, height) * 0.65f * k / max(0.5f, w1))
@@ -608,20 +657,23 @@ object NativePdfEngine {
 
   fun pageNumbers(path: String, position: String, format: String, outPath: String) {
     loadPdf(path).use { doc ->
+      if (doc.numberOfPages <= 0) fail("This PDF has no pages.")
       val font = PDType1Font.HELVETICA
       val n = doc.numberOfPages
       doc.pages.forEachIndexed { i, p ->
         val label = if (format == "of") "Page ${i + 1} of $n" else "${i + 1}"
         val tw = font.getStringWidth(label) / 1000f * 10
         val cb = p.cropBox
+        if (cb.width <= 0f || cb.height <= 0f) return@forEachIndexed
         val rot = p.rot
         val (dw, dh) = if (rot % 180 != 0) cb.height to cb.width else cb.width to cb.height
         val lx = when (position) {
           "left" -> 28f
           "right" -> dw - 28f - tw
           else -> (dw - tw) / 2f
-        }
-        val at = placeOnPage(listOf(lx / dw, (dh - 20f - 10f * DESCENT) / dh, 0f, 10f * DESCENT / dh), rot, cb.width, cb.height)
+        }.coerceIn(8f, (dw - tw).coerceAtLeast(8f))
+        val yFrac = ((dh - 20f - 10f * DESCENT).coerceAtLeast(6f)) / dh
+        val at = placeOnPage(listOf(lx / dw, yFrac, 0f, 10f * DESCENT / dh), rot, cb.width, cb.height)
         doc.draw(p) {
           setNonStrokingColor(0.2f, 0.2f, 0.2f)
           putText(font, 10f, label, cb.lowerLeftX + at.x, cb.lowerLeftY + at.y, rot.toFloat())
@@ -633,29 +685,37 @@ object NativePdfEngine {
 
   fun redact(path: String, boxes: Map<String, List<List<Double>>>, outPath: String) {
     loadPdf(path).use { doc ->
+      if (doc.numberOfPages <= 0) fail("This PDF has no pages.")
       val redacted = mutableSetOf<Int>()
       renderer(path).use { r ->
         for ((key, list) in boxes) {
           val i = key.toIntOrNull() ?: continue
-          if (list.isEmpty() || i !in 0 until r.pageCount) continue
+          if (list.isEmpty() || i !in 0 until minOf(r.pageCount, doc.numberOfPages)) continue
           val (w, h, img) = r.openPage(i).use { p ->
-            val bw = minOf(p.width * 3, 3000)
-            val bh = (p.height * bw.toFloat() / p.width).toInt().coerceAtLeast(1)
+            val pw = p.width.coerceAtLeast(1)
+            val ph = p.height.coerceAtLeast(1)
+            val bw = (pw * 3).coerceIn(1, 3000)
+            val bh = (ph * bw.toFloat() / pw).toInt().coerceIn(1, 3000)
             val bitmap = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
-            bitmap.eraseColor(Color.WHITE)
-            p.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-            val canvas = Canvas(bitmap)
-            val black = Paint().apply { color = Color.BLACK; style = Paint.Style.FILL }
-            for (b in list) {
-              if (b.size < 4) continue
-              val x = b[0].toFloat() * bw
-              val y = b[1].toFloat() * bh
-              canvas.drawRect(x, y, x + b[2].toFloat() * bw, y + b[3].toFloat() * bh, black)
+            try {
+              bitmap.eraseColor(Color.WHITE)
+              p.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+              val canvas = Canvas(bitmap)
+              val black = Paint().apply { color = Color.BLACK; style = Paint.Style.FILL }
+              for (b in list) {
+                if (b.size < 4) continue
+                val x = b[0].toFloat().coerceIn(0f, 1f) * bw
+                val y = b[1].toFloat().coerceIn(0f, 1f) * bh
+                val rw = b[2].toFloat().coerceIn(0f, 1f) * bw
+                val rh = b[3].toFloat().coerceIn(0f, 1f) * bh
+                canvas.drawRect(x, y, x + rw, y + rh, black)
+              }
+              bitmap.setHasAlpha(false)
+              val embedded = JPEGFactory.createFromImage(doc, bitmap, 0.9f)
+              Triple(pw.toFloat(), ph.toFloat(), embedded)
+            } finally {
+              bitmap.recycle()
             }
-            bitmap.setHasAlpha(false)
-            val embedded = JPEGFactory.createFromImage(doc, bitmap, 0.9f)
-            bitmap.recycle()
-            Triple(p.width.toFloat(), p.height.toFloat(), embedded)
           }
           val page = doc.getPage(i)
           for (name in listOf("Annots", "Thumb", "PieceInfo", "Metadata", "StructParents", "B", "AA", "Tabs", "ArtBox", "BleedBox", "TrimBox", "UserUnit", "Group", "VP", "SeparationInfo", "ID", "PZ")) {
@@ -670,16 +730,15 @@ object NativePdfEngine {
           redacted += i
         }
       }
-      if (redacted.isNotEmpty()) {
-        val catalog = doc.documentCatalog.cosObject
-        listOf("AcroForm", "StructTreeRoot", "MarkInfo", "Metadata").forEach { catalog.removeItem(COSName.getPDFName(it)) }
-        doc.documentInformation = PDDocumentInformation()
-        for ((i, page) in doc.pages.withIndex()) {
-          if (i in redacted) continue
-          for (annot in page.annotations) {
-            annot.cosObject.removeItem(COSName.getPDFName("Parent"))
-            annot.cosObject.removeItem(COSName.getPDFName("IRT"))
-          }
+      if (redacted.isEmpty()) fail("Drag across at least one area to black it out.")
+      val catalog = doc.documentCatalog.cosObject
+      listOf("AcroForm", "StructTreeRoot", "MarkInfo", "Metadata").forEach { catalog.removeItem(COSName.getPDFName(it)) }
+      doc.documentInformation = PDDocumentInformation()
+      for ((i, page) in doc.pages.withIndex()) {
+        if (i in redacted) continue
+        for (annot in page.annotations) {
+          annot.cosObject.removeItem(COSName.getPDFName("Parent"))
+          annot.cosObject.removeItem(COSName.getPDFName("IRT"))
         }
       }
       doc.save(File(outPath))
@@ -704,21 +763,23 @@ object NativePdfEngine {
   private fun recompressJpeg(bytes: ByteArray, quality: Int, maxSide: Int): ByteArray? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
     val long = maxOf(bounds.outWidth, bounds.outHeight)
     var sample = 1
     while (maxSide > 0 && long / (sample * 2) >= maxSide) sample *= 2
     val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
-    val k = if (maxSide > 0) minOf(1f, maxSide.toFloat() / maxOf(decoded.width, decoded.height)) else 1f
-    val bitmap = if (k < 1f) {
-      Bitmap.createScaledBitmap(decoded, (decoded.width * k).toInt().coerceAtLeast(1), (decoded.height * k).toInt().coerceAtLeast(1), true)
-        .also { if (it !== decoded) decoded.recycle() }
-    } else decoded
+    var bitmap = decoded
     try {
-      return ByteArrayOutputStream(bytes.size / 2).use { out ->
+      val k = if (maxSide > 0) minOf(1f, maxSide.toFloat() / maxOf(decoded.width, decoded.height)) else 1f
+      if (k < 1f) {
+        bitmap = Bitmap.createScaledBitmap(decoded, (decoded.width * k).toInt().coerceAtLeast(1), (decoded.height * k).toInt().coerceAtLeast(1), true)
+      }
+      return ByteArrayOutputStream(maxOf(1024, bytes.size / 2)).use { out ->
         bitmap.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(1, 100), out)
         out.toByteArray()
       }
     } finally {
+      if (bitmap !== decoded) decoded.recycle()
       bitmap.recycle()
     }
   }
@@ -727,6 +788,7 @@ object NativePdfEngine {
     val srcFile = File(path)
     val side = maxSide ?: (MAX_SIDE[quality] ?: 0)
     loadPdf(path).use { doc ->
+      if (doc.numberOfPages <= 0) fail("This PDF has no pages.")
       for (obj in doc.document.objects) {
         val st = obj.getObject() as? com.tom_roush.pdfbox.cos.COSStream ?: continue
         if (st.getCOSName(COSName.SUBTYPE) != COSName.IMAGE) continue
@@ -758,33 +820,32 @@ object NativePdfEngine {
   }
 
   fun compressToSize(ctx: Context, path: String, targetMb: String, outPath: String) {
-    val target = ((targetMb.toDoubleOrNull() ?: 0.0) * 1024 * 1024).toLong()
+    val target = ((targetMb.trim().toDoubleOrNull() ?: 0.0) * 1024 * 1024).toLong()
     if (target <= 0L) fail("Enter the size to fit under, in MB.")
     val srcFile = File(path)
     if (srcFile.length() <= target) {
       compress(path, 80, 0, outPath)
       return
     }
-    var bestFile: File? = null
-    val tmp = File(ctx.cacheDir, "cmp-${System.currentTimeMillis()}.pdf")
+    val tmp = File.createTempFile("cmp-", ".pdf", ctx.cacheDir)
+    val bestFile = File.createTempFile("cmp-best-", ".pdf", ctx.cacheDir)
+    var hasBest = false
     try {
       for ((q, side) in SIZE_STEPS) {
         compress(path, q, side, tmp.absolutePath)
-        if (bestFile == null || tmp.length() < bestFile!!.length()) {
-          val copy = File(ctx.cacheDir, "cmp-best-${System.currentTimeMillis()}.pdf")
-          tmp.copyTo(copy, overwrite = true)
-          bestFile?.delete()
-          bestFile = copy
+        if (!hasBest || tmp.length() < bestFile.length()) {
+          tmp.copyTo(bestFile, overwrite = true)
+          hasBest = true
         }
         if (tmp.length() <= target) {
           tmp.copyTo(File(outPath), overwrite = true)
           return
         }
       }
-      (bestFile ?: srcFile).copyTo(File(outPath), overwrite = true)
+      (if (hasBest) bestFile else srcFile).copyTo(File(outPath), overwrite = true)
     } finally {
       tmp.delete()
-      bestFile?.delete()
+      bestFile.delete()
     }
   }
 
@@ -836,6 +897,7 @@ object NativePdfEngine {
     val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     try {
       loadPdf(path).use { doc ->
+        if (doc.numberOfPages <= 0) fail("This PDF has no pages.")
         val stripper = PDFTextStripper()
         var added = 0
         var searchable = 0
@@ -851,8 +913,10 @@ object NativePdfEngine {
               continue
             }
             val lines = r.openPage(i).use { p ->
-              val bw = minOf(p.width * 3, 3000)
-              val bh = (p.height * bw.toFloat() / p.width).toInt().coerceAtLeast(1)
+              val pw0 = p.width.coerceAtLeast(1)
+              val ph0 = p.height.coerceAtLeast(1)
+              val bw = (pw0 * 3).coerceIn(1, 3000)
+              val bh = (ph0 * bw.toFloat() / pw0).toInt().coerceIn(1, 3000)
               val bitmap = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
               bitmap.eraseColor(Color.WHITE)
               p.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
@@ -876,14 +940,16 @@ object NativePdfEngine {
             val box = page.cropBox
             val pw = if (rot % 180 == 0) box.width else box.height
             val ph = if (rot % 180 == 0) box.height else box.width
+            if (pw <= 0f || ph <= 0f) continue
             PDPageContentStream(doc, page, PDPageContentStream.AppendMode.APPEND, true, true).use { cs ->
               cs.transform(displayMatrix(box, rot))
               cs.beginText()
               cs.setRenderingMode(RenderingMode.NEITHER)
               for ((text, rect, width) in lines) {
                 val size = ((rect.bottom - rect.top) * ph).coerceAtLeast(1f)
+                val hScale = (((rect.right - rect.left) * pw) / (width / 1000f * size) * 100f).coerceIn(5f, 1000f)
                 cs.setFont(PDType1Font.HELVETICA, size)
-                cs.setHorizontalScaling((rect.right - rect.left) * pw / (width / 1000f * size) * 100f)
+                cs.setHorizontalScaling(hScale)
                 cs.setTextMatrix(Matrix.getTranslateInstance(rect.left * pw, ph - rect.bottom * ph))
                 cs.showText(text)
                 added++
@@ -908,6 +974,7 @@ object NativePdfEngine {
 
   fun removeBlankPages(path: String, removeDuplicates: Boolean, outPath: String) {
     loadPdf(path).use { src ->
+      if (src.numberOfPages <= 0) fail("This PDF has no pages.")
       val kept = ArrayList<Int>()
       val seen = HashSet<String>()
       renderer(path).use { r ->
@@ -915,25 +982,30 @@ object NativePdfEngine {
         for (i in 0 until n) {
           val (isBlank, hash) = r.openPage(i).use { p ->
             val bw = 220
-            val bh = (p.height * bw.toFloat() / p.width).toInt().coerceAtLeast(1)
+            val pw = p.width.coerceAtLeast(1)
+            val ph = p.height.coerceAtLeast(1)
+            val bh = (ph * bw.toFloat() / pw).toInt().coerceIn(1, 2000)
             val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
-            bmp.eraseColor(Color.WHITE)
-            p.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-            val pixels = IntArray(bw * bh)
-            bmp.getPixels(pixels, 0, bw, 0, 0, bw, bh)
-            var dark = 0
-            for (px in pixels) {
-              val lum = 0.299 * Color.red(px) + 0.587 * Color.green(px) + 0.114 * Color.blue(px)
-              if (lum < 235) dark++
+            try {
+              bmp.eraseColor(Color.WHITE)
+              p.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+              val pixels = IntArray(bw * bh)
+              bmp.getPixels(pixels, 0, bw, 0, 0, bw, bh)
+              var dark = 0
+              for (px in pixels) {
+                val lum = 0.299 * Color.red(px) + 0.587 * Color.green(px) + 0.114 * Color.blue(px)
+                if (lum < 235) dark++
+              }
+              val blank = pixels.isNotEmpty() && (dark.toDouble() / pixels.size) < 0.0025
+              val digest = if (!blank && removeDuplicates) {
+                val bos = ByteArrayOutputStream()
+                bmp.compress(Bitmap.CompressFormat.JPEG, 70, bos)
+                MessageDigest.getInstance("MD5").digest(bos.toByteArray()).joinToString("") { "%02x".format(it) }
+              } else ""
+              blank to digest
+            } finally {
+              bmp.recycle()
             }
-            val blank = pixels.isNotEmpty() && (dark.toDouble() / pixels.size) < 0.0025
-            val digest = if (!blank && removeDuplicates) {
-              val bos = ByteArrayOutputStream()
-              bmp.compress(Bitmap.CompressFormat.JPEG, 70, bos)
-              MessageDigest.getInstance("MD5").digest(bos.toByteArray()).joinToString("") { "%02x".format(it) }
-            } else ""
-            bmp.recycle()
-            blank to digest
           }
           if (isBlank) continue
           if (removeDuplicates && !seen.add(hash)) continue
@@ -946,25 +1018,34 @@ object NativePdfEngine {
   }
 
   fun stampQrOnPdf(path: String, data: String, corner: String, outPath: String) {
-    if (data.trim().isEmpty()) fail("Enter text or a URL for the QR code.")
-    val matrix = QRCodeWriter().encode(data.trim(), BarcodeFormat.QR_CODE, 0, 0)
+    val clean = data.trim()
+    if (clean.isEmpty()) fail("Enter text or a URL for the QR code.")
+    val matrix = try {
+      QRCodeWriter().encode(clean, BarcodeFormat.QR_CODE, 0, 0)
+    } catch (_: Exception) {
+      fail("Text is too long to encode into a QR code.")
+    }
     loadPdf(path).use { doc ->
+      if (doc.numberOfPages <= 0) fail("This PDF has no pages.")
       val boxSize = 72f
       val pad = 5f
       val outer = boxSize + pad * 2
       val margin = 20f
       for (p in doc.pages) {
         val cb = p.cropBox
+        if (cb.width <= 0f || cb.height <= 0f) continue
         val rot = p.rot
         val (dw, dh) = if (rot % 180 != 0) cb.height to cb.width else cb.width to cb.height
-        val sx = when (corner) {
+        val rawX = when (corner) {
           "tl", "bl" -> margin
           else -> dw - margin - outer
         }
-        val syTop = when (corner) {
+        val rawYTop = when (corner) {
           "tl", "tr" -> margin
           else -> dh - margin - outer
         }
+        val sx = rawX.coerceIn(4f, (dw - outer - 4f).coerceAtLeast(4f))
+        val syTop = rawYTop.coerceIn(4f, (dh - outer - 4f).coerceAtLeast(4f))
         val at = placeOnPage(listOf(sx / dw, syTop / dh, outer / dw, outer / dh), rot, cb.width, cb.height)
         doc.draw(p) {
           saveGraphicsState()

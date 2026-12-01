@@ -154,6 +154,7 @@ class PdfrxBackend implements PdfBackend {
 
   @override
   Future<Uint8List> mergePdfs(List<NamedBytes> files) async {
+    if (files.isEmpty) failUser('Pick at least one PDF.');
     if (NativeAndroid.available) {
       final out = await NativeAndroid.runMultiInOut(files, 'mergePdfsFile', const {});
       if (out != null) return out;
@@ -163,9 +164,11 @@ class PdfrxBackend implements PdfBackend {
       for (final f in files) {
         docs.add(await PdfDocument.openData(f.bytes));
       }
+      final pages = [for (final d in docs) ...d.pages];
+      if (pages.isEmpty) failUser('These PDFs have no pages.');
       final out = await PdfDocument.createNew(sourceName: 'merged.pdf');
       try {
-        out.pages = [for (final d in docs) ...d.pages];
+        out.pages = pages;
         return await out.encodePdf();
       } finally {
         await out.dispose();
@@ -179,6 +182,7 @@ class PdfrxBackend implements PdfBackend {
 
   @override
   Future<Uint8List> alternatePdfs(List<NamedBytes> files, bool reverse) async {
+    if (files.isEmpty) failUser('Pick at least two PDFs.');
     if (NativeAndroid.available) {
       final out = await NativeAndroid.runMultiInOut(
         files,
@@ -204,6 +208,7 @@ class PdfrxBackend implements PdfBackend {
           if (i < s.length) combined.add(s[i]);
         }
       }
+      if (combined.isEmpty) failUser('These PDFs have no pages.');
       final out = await PdfDocument.createNew(sourceName: 'mixed.pdf');
       try {
         out.pages = combined;
@@ -269,6 +274,7 @@ class PdfrxBackend implements PdfBackend {
     }
 
     return _withDoc(pdfBytes, (src) async {
+      if (src.pages.isEmpty) failUser('This PDF has no pages.');
       final out = pw.Document();
       for (final p in src.pages) {
         final im = await _renderRawImage(p, 2200);
@@ -316,9 +322,10 @@ class PdfrxBackend implements PdfBackend {
       final out = await NativeAndroid.runSplitOut(pdfBytes, 'splitBySizeFile', {'maxMb': maxMb});
       if (out != null) return out;
     }
-    final limit = ((double.tryParse(maxMb) ?? 0) * 1024 * 1024).round();
+    final limit = ((double.tryParse(maxMb.trim()) ?? 0) * 1024 * 1024).round();
     if (limit <= 0) failUser('Enter a size limit in MB.');
     return _withDoc(pdfBytes, (src) async {
+      if (src.pages.isEmpty) failUser('This PDF has no pages.');
       final parts = <Uint8List>[];
       var cur = <int>[];
       Uint8List? lastBytes;
@@ -366,6 +373,12 @@ class PdfrxBackend implements PdfBackend {
     // Fast path when no per-page extra rotation is requested.
     if (kept.every((o) => o.rot % 360 == 0)) {
       return _withDoc(pdfBytes, (src) async {
+        if (src.pages.isEmpty) failUser('This PDF has no pages.');
+        for (final o in kept) {
+          if (o.index < 0 || o.index >= src.pages.length) {
+            failUser('Page ${o.index + 1} is out of range.');
+          }
+        }
         final out = await PdfDocument.createNew(sourceName: 'organized.pdf');
         try {
           out.pages = [for (final o in kept) src.pages[o.index]];
@@ -377,8 +390,12 @@ class PdfrxBackend implements PdfBackend {
     }
 
     return _withDoc(pdfBytes, (src) async {
+      if (src.pages.isEmpty) failUser('This PDF has no pages.');
       final out = pw.Document();
       for (final o in kept) {
+        if (o.index < 0 || o.index >= src.pages.length) {
+          failUser('Page ${o.index + 1} is out of range.');
+        }
         final page = src.pages[o.index];
         var im = await _renderRawImage(page, 2000);
         final rot = ((o.rot % 360) + 360) % 360;
@@ -404,48 +421,54 @@ class PdfrxBackend implements PdfBackend {
     int angle,
     String pagesSpec,
   ) async {
+    final normAngle = ((angle % 360) + 360) % 360;
     if (NativeAndroid.available) {
       final out = await NativeAndroid.runSingleInOut(pdfBytes, 'rotatePagesFile', {
-        'angle': angle,
+        'angle': normAngle,
         'pagesSpec': pagesSpec,
       });
       if (out != null) return out;
     }
     return _withDoc(pdfBytes, (src) async {
-        final sel = pagesSpec.trim().isEmpty
-            ? {for (var i = 0; i < src.pages.length; i++) i}
-            : parseRanges(pagesSpec, src.pages.length).expand((g) => g).toSet();
-        final order = [
-          for (var i = 0; i < src.pages.length; i++)
-            PageOrder(index: i, rot: sel.contains(i) ? angle : 0),
-        ];
-        return organizePages(pdfBytes, order);
-      });
+      if (src.pages.isEmpty) failUser('This PDF has no pages.');
+      final sel = pagesSpec.trim().isEmpty
+          ? {for (var i = 0; i < src.pages.length; i++) i}
+          : parseRanges(pagesSpec, src.pages.length).expand((g) => g).toSet();
+      final order = [
+        for (var i = 0; i < src.pages.length; i++)
+          PageOrder(index: i, rot: sel.contains(i) ? normAngle : 0),
+      ];
+      return organizePages(pdfBytes, order);
+    });
   }
 
   @override
   Future<Uint8List> flipPages(Uint8List pdfBytes, String axis) async {
+    if (axis != 'h' && axis != 'v' && axis != 'both') {
+      failUser('Choose Horizontal, Vertical, or Both.');
+    }
     if (NativeAndroid.available) {
       final out = await NativeAndroid.runSingleInOut(pdfBytes, 'flipPagesFile', {'axis': axis});
       if (out != null) return out;
     }
     return _withDoc(pdfBytes, (src) async {
-        final out = pw.Document();
-        for (final p in src.pages) {
-          var im = await _renderRawImage(p, 2000);
-          if (axis == 'h' || axis == 'both') im = img.flipHorizontal(im);
-          if (axis == 'v' || axis == 'both') im = img.flipVertical(im);
-          final jpg = Uint8List.fromList(img.encodeJpg(im, quality: 90));
-          out.addPage(
-            pw.Page(
-              pageFormat: PdfPageFormat(p.width, p.height),
-              margin: pw.EdgeInsets.zero,
-              build: (_) => pw.Image(pw.MemoryImage(jpg), fit: pw.BoxFit.fill),
-            ),
-          );
-        }
-        return Uint8List.fromList(await out.save());
-      });
+      if (src.pages.isEmpty) failUser('This PDF has no pages.');
+      final out = pw.Document();
+      for (final p in src.pages) {
+        var im = await _renderRawImage(p, 2000);
+        if (axis == 'h' || axis == 'both') im = img.flipHorizontal(im);
+        if (axis == 'v' || axis == 'both') im = img.flipVertical(im);
+        final jpg = Uint8List.fromList(img.encodeJpg(im, quality: 90));
+        out.addPage(
+          pw.Page(
+            pageFormat: PdfPageFormat(p.width, p.height),
+            margin: pw.EdgeInsets.zero,
+            build: (_) => pw.Image(pw.MemoryImage(jpg), fit: pw.BoxFit.fill),
+          ),
+        );
+      }
+      return Uint8List.fromList(await out.save());
+    });
   }
 
   static const Map<String, (int, int)> _gridMap = {
@@ -473,8 +496,9 @@ class PdfrxBackend implements PdfBackend {
     final (c0, r0) = grid;
 
     return _withDoc(pdfBytes, (src) async {
-      final w0 = src.pages.isEmpty ? 1.0 : src.pages.first.width;
-      final h0 = src.pages.isEmpty ? 1.0 : src.pages.first.height;
+      if (src.pages.isEmpty) failUser('This PDF has no pages.');
+      final w0 = src.pages.first.width > 0 ? src.pages.first.width : 1.0;
+      final h0 = src.pages.first.height > 0 ? src.pages.first.height : 1.0;
       const m = 18.0;
       const portrait = a4Size;
       final landscape = (a4Size.$2, a4Size.$1);
@@ -551,56 +575,67 @@ class PdfrxBackend implements PdfBackend {
     );
     if (native != null) return native;
     return _withDoc(pdfBytes, (src) async {
-        if (mode == 'crop' && boxes.isEmpty) {
+      if (src.pages.isEmpty) failUser('This PDF has no pages.');
+      if (mode == 'crop') {
+        final validCount = [
+          for (var i = 0; i < src.pages.length; i++)
+            if ((boxes['$i']?.length ?? 0) >= 4) i,
+        ].length;
+        if (validCount == 0) {
           failUser('Pull a page’s corners in, or tap Auto crop, to choose what to keep.');
         }
-        final out = pw.Document();
-        final (a, b) = standardPageSizes[sizeName] ?? a4Size;
+      }
+      final out = pw.Document();
+      final (a, b) = standardPageSizes[sizeName] ?? a4Size;
 
-        for (var i = 0; i < src.pages.length; i++) {
-          final p = src.pages[i];
-          var im = await _renderRawImage(p, 2000);
-          var pageW = p.width;
-          var pageH = p.height;
+      for (var i = 0; i < src.pages.length; i++) {
+        final p = src.pages[i];
+        var im = await _renderRawImage(p, 2000);
+        var pageW = p.width > 0 ? p.width : a4Size.$1;
+        var pageH = p.height > 0 ? p.height : a4Size.$2;
 
-          if (mode == 'crop') {
-            final box = boxes['$i'];
-            if (box != null && box.length == 4) {
-              final x = (box[0] * im.width).round().clamp(0, im.width - 1).toInt();
-              final y = (box[1] * im.height).round().clamp(0, im.height - 1).toInt();
-              final w = (box[2] * im.width).round().clamp(1, im.width - x).toInt();
-              final h = (box[3] * im.height).round().clamp(1, im.height - y).toInt();
-              if (w < 8 || h < 8) failUser('The crop on page ${i + 1} is too small.');
-              im = img.copyCrop(im, x: x, y: y, width: w, height: h);
-              pageW = p.width * box[2];
-              pageH = p.height * box[3];
-            }
-            final jpg = Uint8List.fromList(img.encodeJpg(im, quality: 90));
-            out.addPage(
-              pw.Page(
-                pageFormat: PdfPageFormat(pageW, pageH),
-                margin: pw.EdgeInsets.zero,
-                build: (_) => pw.Image(pw.MemoryImage(jpg), fit: pw.BoxFit.fill),
-              ),
-            );
-          } else {
-            final landscape = p.width > p.height;
-            final targetW = landscape ? b : a;
-            final targetH = landscape ? a : b;
-            final jpg = Uint8List.fromList(img.encodeJpg(im, quality: 90));
-            out.addPage(
-              pw.Page(
-                pageFormat: PdfPageFormat(targetW, targetH),
-                margin: pw.EdgeInsets.zero,
-                build: (_) => pw.Center(
-                  child: pw.Image(pw.MemoryImage(jpg), fit: pw.BoxFit.contain),
-                ),
-              ),
-            );
+        if (mode == 'crop') {
+          final box = boxes['$i'];
+          if (box != null && box.length >= 4) {
+            final fx = box[0].clamp(0.0, 1.0).toDouble();
+            final fy = box[1].clamp(0.0, 1.0).toDouble();
+            final fw = box[2].clamp(0.0, 1.0 - fx).toDouble();
+            final fh = box[3].clamp(0.0, 1.0 - fy).toDouble();
+            final x = (fx * im.width).round().clamp(0, im.width - 1).toInt();
+            final y = (fy * im.height).round().clamp(0, im.height - 1).toInt();
+            final w = (fw * im.width).round().clamp(1, im.width - x).toInt();
+            final h = (fh * im.height).round().clamp(1, im.height - y).toInt();
+            if (w < 8 || h < 8) failUser('The crop on page ${i + 1} is too small.');
+            im = img.copyCrop(im, x: x, y: y, width: w, height: h);
+            pageW = (pageW * fw).clamp(1.0, double.infinity).toDouble();
+            pageH = (pageH * fh).clamp(1.0, double.infinity).toDouble();
           }
+          final jpg = Uint8List.fromList(img.encodeJpg(im, quality: 90));
+          out.addPage(
+            pw.Page(
+              pageFormat: PdfPageFormat(pageW, pageH),
+              margin: pw.EdgeInsets.zero,
+              build: (_) => pw.Image(pw.MemoryImage(jpg), fit: pw.BoxFit.fill),
+            ),
+          );
+        } else {
+          final landscape = pageW > pageH;
+          final targetW = landscape ? b : a;
+          final targetH = landscape ? a : b;
+          final jpg = Uint8List.fromList(img.encodeJpg(im, quality: 90));
+          out.addPage(
+            pw.Page(
+              pageFormat: PdfPageFormat(targetW, targetH),
+              margin: pw.EdgeInsets.zero,
+              build: (_) => pw.Center(
+                child: pw.Image(pw.MemoryImage(jpg), fit: pw.BoxFit.contain),
+              ),
+            ),
+          );
         }
-        return Uint8List.fromList(await out.save());
-      });
+      }
+      return Uint8List.fromList(await out.save());
+    });
   }
 
   @override
@@ -609,32 +644,34 @@ class PdfrxBackend implements PdfBackend {
     List<SignItem> items,
     Map<String, Uint8List> images,
   ) async {
+    if (items.isEmpty) failUser('Add some text or a signature to a page first.');
     final native = await NativeAndroid.fillAndSign(pdfBytes, items, images);
     if (native != null) return native;
     return _withDoc(pdfBytes, (src) async {
-        final out = pw.Document();
-        for (var i = 0; i < src.pages.length; i++) {
-          final p = src.pages[i];
-          final im = await _renderRawImage(p, 2000);
-          final bg = pw.MemoryImage(Uint8List.fromList(img.encodeJpg(im, quality: 90)));
-          final pageItems = items.where((it) => it.page == i).toList();
+      if (src.pages.isEmpty) failUser('This PDF has no pages.');
+      final out = pw.Document();
+      for (var i = 0; i < src.pages.length; i++) {
+        final p = src.pages[i];
+        final im = await _renderRawImage(p, 2000);
+        final bg = pw.MemoryImage(Uint8List.fromList(img.encodeJpg(im, quality: 90)));
+        final pageItems = items.where((it) => it.page == i).toList();
 
-          out.addPage(
-            pw.Page(
-              pageFormat: PdfPageFormat(p.width, p.height),
-              margin: pw.EdgeInsets.zero,
-              build: (_) => pw.Stack(
-                children: [
-                  pw.Positioned.fill(child: pw.Image(bg, fit: pw.BoxFit.fill)),
-                  for (final it in pageItems)
-                    _buildSignOverlay(it, p.width, p.height, images),
-                ],
-              ),
+        out.addPage(
+          pw.Page(
+            pageFormat: PdfPageFormat(p.width, p.height),
+            margin: pw.EdgeInsets.zero,
+            build: (_) => pw.Stack(
+              children: [
+                pw.Positioned.fill(child: pw.Image(bg, fit: pw.BoxFit.fill)),
+                for (final it in pageItems)
+                  _buildSignOverlay(it, p.width, p.height, images),
+              ],
             ),
-          );
-        }
-        return Uint8List.fromList(await out.save());
-      });
+          ),
+        );
+      }
+      return Uint8List.fromList(await out.save());
+    });
   }
 
   pw.Widget _buildSignOverlay(
@@ -697,6 +734,7 @@ class PdfrxBackend implements PdfBackend {
     );
     if (native != null) return native;
     return _withDoc(pdfBytes, (src) async {
+      if (src.pages.isEmpty) failUser('This PDF has no pages.');
       final out = pw.Document();
       for (final p in src.pages) {
         final im = await _renderRawImage(p, 1800);
@@ -711,7 +749,7 @@ class PdfrxBackend implements PdfBackend {
               children: [
                 pw.Positioned.fill(child: pw.Image(bg, fit: pw.BoxFit.fill)),
                 pw.Opacity(
-                  opacity: opacity.clamp(0.05, 1.0),
+                  opacity: opacity.clamp(0.05, 1.0).toDouble(),
                   child: pw.Transform.rotate(
                     angle: layout.angleRad,
                     child: pw.Text(
@@ -719,7 +757,7 @@ class PdfrxBackend implements PdfBackend {
                       style: pw.TextStyle(
                         fontSize: layout.fontSize,
                         fontWeight: pw.FontWeight.bold,
-                        color: const PdfColor.fromInt(0xFF991B1B),
+                        color: const PdfColor.fromInt(0xFFD1452B),
                       ),
                     ),
                   ),
@@ -729,8 +767,8 @@ class PdfrxBackend implements PdfBackend {
           ),
         );
       }
-        return Uint8List.fromList(await out.save());
-      });
+      return Uint8List.fromList(await out.save());
+    });
   }
 
   @override
@@ -746,7 +784,8 @@ class PdfrxBackend implements PdfBackend {
     );
     if (native != null) return native;
     return _withDoc(pdfBytes, (src) async {
-        final out = pw.Document();
+      if (src.pages.isEmpty) failUser('This PDF has no pages.');
+      final out = pw.Document();
         final total = src.pages.length;
         for (var i = 0; i < total; i++) {
           final p = src.pages[i];
@@ -804,8 +843,14 @@ class PdfrxBackend implements PdfBackend {
     );
     if (native != null) return native;
     return _withDoc(pdfBytes, (src) async {
-        final out = pw.Document();
-        for (var i = 0; i < src.pages.length; i++) {
+      if (src.pages.isEmpty) failUser('This PDF has no pages.');
+      final hasBoxes = [
+        for (var i = 0; i < src.pages.length; i++)
+          if ((boxes['$i'] ?? const []).any((b) => b.length >= 4 && b[2] > 0 && b[3] > 0)) i,
+      ].isNotEmpty;
+      if (!hasBoxes) failUser('Drag across at least one area to black it out.');
+      final out = pw.Document();
+      for (var i = 0; i < src.pages.length; i++) {
           final p = src.pages[i];
           final list = boxes['$i'] ?? const [];
           final im = await _renderRawImage(p, 2400);
@@ -852,39 +897,42 @@ class PdfrxBackend implements PdfBackend {
     );
     if (native != null) return native;
     return _withDoc(pdfBytes, (src) async {
-        final targetSide = maxSide ?? (_maxSideByQuality[quality] ?? 1800);
-        final out = pw.Document();
-        for (final p in src.pages) {
-          final renderW = targetSide > 0
-              ? math.min<int>(targetSide, (p.width * 2).round().clamp(600, math.max<int>(600, targetSide)).toInt())
-              : 2200;
-          final im = await _renderRawImage(p, renderW);
-          final jpg = Uint8List.fromList(
-            img.encodeJpg(im, quality: quality.clamp(15, 95).toInt()),
-          );
-          out.addPage(
-            pw.Page(
-              pageFormat: PdfPageFormat(p.width, p.height),
-              margin: pw.EdgeInsets.zero,
-              build: (_) => pw.Image(pw.MemoryImage(jpg), fit: pw.BoxFit.fill),
-            ),
-          );
-        }
-        final result = Uint8List.fromList(await out.save());
-        return result.length < pdfBytes.length ? result : pdfBytes;
-      });
+      if (src.pages.isEmpty) failUser('This PDF has no pages.');
+      final targetSide = maxSide ?? (_maxSideByQuality[quality] ?? 1800);
+      final out = pw.Document();
+      for (final p in src.pages) {
+        final renderW = targetSide > 0
+            ? math.min<int>(targetSide, (p.width * 2).round().clamp(600, math.max<int>(600, targetSide)).toInt())
+            : 2200;
+        final im = await _renderRawImage(p, renderW);
+        final jpg = Uint8List.fromList(
+          img.encodeJpg(im, quality: quality.clamp(15, 95).toInt()),
+        );
+        out.addPage(
+          pw.Page(
+            pageFormat: PdfPageFormat(p.width, p.height),
+            margin: pw.EdgeInsets.zero,
+            build: (_) => pw.Image(pw.MemoryImage(jpg), fit: pw.BoxFit.fill),
+          ),
+        );
+      }
+      final result = Uint8List.fromList(await out.save());
+      return result.length < pdfBytes.length ? result : pdfBytes;
+    });
   }
 
   @override
   Future<Uint8List> compressToSize(Uint8List pdfBytes, String targetMb) async {
+    final cleanTarget = targetMb.trim();
     final native = await NativeAndroid.runSingleInOut(
       pdfBytes,
       'compressToSizeFile',
-      {'targetMb': targetMb},
+      {'targetMb': cleanTarget},
     );
     if (native != null) return native;
-    final target = ((double.tryParse(targetMb) ?? 0) * 1024 * 1024).round();
+    final target = ((double.tryParse(cleanTarget) ?? 0) * 1024 * 1024).round();
     if (target <= 0) failUser('Enter the size to fit under, in MB.');
+    if (await pageCount(pdfBytes) <= 0) failUser('This PDF has no pages.');
     if (pdfBytes.length <= target) return pdfBytes;
     const steps = [(75, 2200), (60, 1800), (45, 1500), (35, 1200), (25, 950), (18, 760)];
     var best = pdfBytes;
@@ -948,11 +996,17 @@ class PdfrxBackend implements PdfBackend {
     final native = await NativeAndroid.runSingleInOut(pdfBytes, 'removePasswordFile', {});
     if (native != null) return native;
     final unlocked = await unlockPdf(pdfBytes, '');
-    return unlocked ?? pdfBytes;
+    if (unlocked != null) return unlocked;
+    if (await isEncrypted(pdfBytes)) {
+      failUser('This PDF is password-protected. Unlock it first.');
+    }
+    if (await pageCount(pdfBytes) <= 0) failUser('This PDF has no pages.');
+    return pdfBytes;
   }
 
   @override
   Future<Uint8List> setPassword(Uint8List pdfBytes, String password) async {
+    if (password.isEmpty) failUser('Enter a password.');
     if (await isEncrypted(pdfBytes)) {
       failUser('This PDF already has a password.');
     }
@@ -994,25 +1048,26 @@ class PdfrxBackend implements PdfBackend {
     );
     if (native != null) return native;
     return _withDoc(pdfBytes, (src) async {
-        final out = pw.Document(
-          title: title.trim().isEmpty ? null : title.trim(),
-          author: author.trim().isEmpty ? null : author.trim(),
-          subject: subject.trim().isEmpty ? null : subject.trim(),
-          keywords: keywords.trim().isEmpty ? null : keywords.trim(),
+      if (src.pages.isEmpty) failUser('This PDF has no pages.');
+      final out = pw.Document(
+        title: title.trim().isEmpty ? null : title.trim(),
+        author: author.trim().isEmpty ? null : author.trim(),
+        subject: subject.trim().isEmpty ? null : subject.trim(),
+        keywords: keywords.trim().isEmpty ? null : keywords.trim(),
+      );
+      for (final p in src.pages) {
+        final im = await _renderRawImage(p, 1800);
+        final jpg = Uint8List.fromList(img.encodeJpg(im, quality: 90));
+        out.addPage(
+          pw.Page(
+            pageFormat: PdfPageFormat(p.width, p.height),
+            margin: pw.EdgeInsets.zero,
+            build: (_) => pw.Image(pw.MemoryImage(jpg), fit: pw.BoxFit.fill),
+          ),
         );
-        for (final p in src.pages) {
-          final im = await _renderRawImage(p, 1800);
-          final jpg = Uint8List.fromList(img.encodeJpg(im, quality: 90));
-          out.addPage(
-            pw.Page(
-              pageFormat: PdfPageFormat(p.width, p.height),
-              margin: pw.EdgeInsets.zero,
-              build: (_) => pw.Image(pw.MemoryImage(jpg), fit: pw.BoxFit.fill),
-            ),
-          );
-        }
-        return Uint8List.fromList(await out.save());
-      });
+      }
+      return Uint8List.fromList(await out.save());
+    });
   }
 
   @override
@@ -1022,15 +1077,17 @@ class PdfrxBackend implements PdfBackend {
     String quality,
   ) =>
       _withDoc(pdfBytes, (src) async {
-        final maxW = int.tryParse(quality) ?? 2200;
+        if (src.pages.isEmpty) failUser('This PDF has no pages.');
+        final fmt = format.toLowerCase() == 'png' ? 'png' : 'jpg';
+        final maxW = (int.tryParse(quality.trim()) ?? 2200).clamp(300, 4000).toInt();
         final out = <NamedBytes>[];
         for (var i = 0; i < src.pages.length; i++) {
           final im = await _renderRawImage(src.pages[i], maxW);
-          final bytes = format == 'png'
+          final bytes = fmt == 'png'
               ? Uint8List.fromList(img.encodePng(im))
               : Uint8List.fromList(img.encodeJpg(im, quality: 92));
           final num = '${i + 1}'.padLeft(3, '0');
-          out.add(NamedBytes('page-$num.$format', bytes));
+          out.add(NamedBytes('page-$num.$fmt', bytes));
         }
         return out;
       });
@@ -1047,28 +1104,29 @@ class PdfrxBackend implements PdfBackend {
     );
     if (native != null) return native;
     return _withDoc(pdfBytes, (src) async {
-        final kept = <PdfPage>[];
-        final seenHashes = <String>{};
-        for (var i = 0; i < src.pages.length; i++) {
-          final jpg = await renderPageJpeg(pdfBytes, i, maxWidth: 280, quality: 75);
-          if (isNearBlankBitmap(jpg)) continue;
-          if (removeDuplicates) {
-            final hash = md5Hex(jpg);
-            if (!seenHashes.add(hash)) continue;
-          }
-          kept.add(src.pages[i]);
+      if (src.pages.isEmpty) failUser('This PDF has no pages.');
+      final kept = <PdfPage>[];
+      final seenHashes = <String>{};
+      for (var i = 0; i < src.pages.length; i++) {
+        final im = await _renderRawImage(src.pages[i], 280);
+        if (isNearBlankRawImage(im)) continue;
+        if (removeDuplicates) {
+          final hash = md5Hex(Uint8List.fromList(img.encodeJpg(im, quality: 70)));
+          if (!seenHashes.add(hash)) continue;
         }
-        if (kept.isEmpty) {
-          failUser('Every page in this PDF looks blank. Nothing to keep.');
-        }
-        final out = await PdfDocument.createNew(sourceName: 'cleaned.pdf');
-        try {
-          out.pages = kept;
-          return await out.encodePdf();
-        } finally {
-          await out.dispose();
-        }
-      });
+        kept.add(src.pages[i]);
+      }
+      if (kept.isEmpty) {
+        failUser('Every page in this PDF looks blank. Nothing to keep.');
+      }
+      final out = await PdfDocument.createNew(sourceName: 'cleaned.pdf');
+      try {
+        out.pages = kept;
+        return await out.encodePdf();
+      } finally {
+        await out.dispose();
+      }
+    });
   }
 
   @override
@@ -1077,14 +1135,17 @@ class PdfrxBackend implements PdfBackend {
     String data,
     String corner,
   ) async {
-    if (data.trim().isEmpty) failUser('Enter text or a URL for the QR code.');
+    final clean = data.trim();
+    if (clean.isEmpty) failUser('Enter text or a URL for the QR code.');
+    if (clean.length > 2953) failUser('Text is too long to encode into a QR code.');
     final native = await NativeAndroid.runSingleInOut(
       pdfBytes,
       'stampQrOnPdfFile',
-      {'data': data.trim(), 'corner': corner},
+      {'data': clean, 'corner': corner},
     );
     if (native != null) return native;
     return _withDoc(pdfBytes, (src) async {
+      if (src.pages.isEmpty) failUser('This PDF has no pages.');
       final out = pw.Document();
       final align = switch (corner) {
         'bl' => pw.Alignment.bottomLeft,

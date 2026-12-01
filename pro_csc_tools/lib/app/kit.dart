@@ -397,61 +397,124 @@ class SegmentedPill<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = PaletteScope.of(context);
+    if (items.isEmpty) return const SizedBox.shrink();
+    final idx = items.indexWhere((e) => e.$1 == value);
+    final activeIdx = idx < 0 ? 0 : idx;
+
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: c.sunken,
         borderRadius: BorderRadius.circular(AppRadii.control),
       ),
-      child: Row(
-        children: [
-          for (var i = 0; i < items.length; i++)
-            Expanded(
-              child: TapBounce(
-                scaleTo: 0.96,
-                borderRadius: BorderRadius.circular(9),
-                onTap: () => onChanged(items[i].$1),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
+      child: LayoutBuilder(
+        builder: (_, box) {
+          final slotW = box.maxWidth / items.length;
+          return Stack(
+            children: [
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                left: slotW * activeIdx,
+                top: 0,
+                bottom: 0,
+                width: slotW,
+                child: Container(
                   decoration: BoxDecoration(
-                    color: items[i].$1 == value ? c.surface : Colors.transparent,
+                    color: c.surface,
                     borderRadius: BorderRadius.circular(9),
-                    boxShadow: items[i].$1 == value
-                        ? [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.06),
-                              blurRadius: 4,
-                              offset: const Offset(0, 1),
-                            ),
-                          ]
-                        : null,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      if (icons != null && i < icons!.length) ...[
-                        MdiIcon(
-                          icons![i],
-                          size: 16,
-                          color: items[i].$1 == value ? c.ink : c.sub,
-                        ),
-                        const SizedBox(width: 6),
-                      ],
-                      Flexible(
-                        child: Text(
-                          items[i].$2,
-                          style: AppType.label(items[i].$1 == value ? c.ink : c.sub),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.07),
+                        blurRadius: 5,
+                        offset: const Offset(0, 1.5),
                       ),
                     ],
                   ),
                 ),
               ),
-            ),
-        ],
+              Row(
+                children: [
+                  for (var i = 0; i < items.length; i++)
+                    Expanded(
+                      child: TapBounce(
+                        scaleTo: 0.96,
+                        borderRadius: BorderRadius.circular(9),
+                        onTap: () => onChanged(items[i].$1),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 9,
+                            horizontal: 6,
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              if (icons != null && i < icons!.length) ...[
+                                MdiIcon(
+                                  icons![i],
+                                  size: 16,
+                                  color: i == activeIdx ? c.ink : c.sub,
+                                ),
+                                const SizedBox(width: 6),
+                              ],
+                              Flexible(
+                                child: AnimatedDefaultTextStyle(
+                                  duration: const Duration(milliseconds: 180),
+                                  style: AppType.label(
+                                    i == activeIdx ? c.ink : c.sub,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  child: Text(items[i].$2),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Smoothly expands and fades conditional sections (options, progress, results).
+class SmoothReveal extends StatelessWidget {
+  final bool visible;
+  final Widget child;
+
+  const SmoothReveal({
+    super.key,
+    required this.visible,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeIn,
+        transitionBuilder: (w, anim) => FadeTransition(
+          opacity: anim,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, 0.04),
+              end: Offset.zero,
+            ).animate(anim),
+            child: w,
+          ),
+        ),
+        child: visible ? child : const SizedBox.shrink(),
       ),
     );
   }

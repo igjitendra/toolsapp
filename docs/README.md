@@ -31,6 +31,7 @@ Central index of all permanent architecture, product, schema, design, localizati
 | [`ROADMAP.md`](ROADMAP.md) | Phased milestone plan from v3.0.0 baseline to v4.0.0 (100+ Tools + Full CSC Desk + Multi-language). |
 | [`KNOWN_CONSTRAINTS.md`](KNOWN_CONSTRAINTS.md) | Hard technical & product limits (1 MB Binder IPC, desktop deps, WinAnsi vs TTF fonts, offline constraints). |
 | [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md) | Active tracked issues, technical debt items, and triage template. |
+| [`TOOL_AUDIT_AND_ANIMATION_LOG.md`](TOOL_AUDIT_AND_ANIMATION_LOG.md) | One-by-one 32-tool audit tracker, exact defects/fixes, and smooth animation parity log (read first!). |
 | [`PROJECT_STATUS.md`](PROJECT_STATUS.md) | Live verified build/CI status, passing tests, and module readiness tracker. |
 | [`CHANGELOG.md`](CHANGELOG.md) | Keep-a-Changelog release history starting from v0.1.0 through v3.0.0 and `[Unreleased]`. |
 

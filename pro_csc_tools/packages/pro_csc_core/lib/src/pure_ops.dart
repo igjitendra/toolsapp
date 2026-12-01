@@ -13,11 +13,16 @@ import 'models.dart';
 
 /// Bundles multiple named files into a single ZIP archive.
 Uint8List zipNamedFiles(List<NamedBytes> files) {
+  if (files.isEmpty) failUser('Choose at least one file to zip.');
   final archive = Archive();
   final seen = <String>{};
   for (var i = 0; i < files.length; i++) {
     final f = files[i];
-    final name = seen.contains(f.name) ? '${i + 1}-${f.name}' : f.name;
+    var name = f.name.trim().isEmpty ? 'file-${i + 1}' : f.name;
+    var suffix = 2;
+    while (seen.contains(name)) {
+      name = '${suffix++}-${f.name}';
+    }
     seen.add(name);
     archive.addFile(ArchiveFile(name, f.bytes.length, f.bytes));
   }
@@ -34,9 +39,20 @@ Future<Uint8List> imagesToPdfBytes(
   final doc = pw.Document();
   final pad = margin ? 24.0 : 0.0;
   for (final item in images) {
-    final decoded = img.decodeImage(item.bytes);
-    if (decoded == null) {
+    var decoded = img.decodeImage(item.bytes);
+    if (decoded == null || decoded.width <= 0 || decoded.height <= 0) {
       failUser('Could not decode "${item.name}". Use PNG, JPEG, WebP or BMP.');
+    }
+    decoded = img.bakeOrientation(decoded);
+    const maxEdge = 2400;
+    final longest = math.max(decoded.width, decoded.height);
+    if (longest > maxEdge) {
+      final scale = maxEdge / longest;
+      decoded = img.copyResize(
+        decoded,
+        width: math.max(1, (decoded.width * scale).round()),
+        height: math.max(1, (decoded.height * scale).round()),
+      );
     }
     final jpg = Uint8List.fromList(img.encodeJpg(decoded, quality: 92));
     final pdfImg = pw.MemoryImage(jpg);
@@ -223,11 +239,11 @@ Uint8List? recompressJpegBytes(Uint8List bytes, int quality, int maxSide) {
   );
 }
 
-/// Returns true when a rendered page bitmap is almost uniformly white/blank.
-bool isNearBlankBitmap(Uint8List imageBytes, {double inkRatioThreshold = 0.0025}) {
-  final im = img.decodeImage(imageBytes);
-  if (im == null) return false;
-  final small = img.copyResize(im, width: math.min(240, im.width));
+/// Returns true when an already-decoded image is almost uniformly white/blank.
+bool isNearBlankRawImage(img.Image im, {double inkRatioThreshold = 0.0025}) {
+  if (im.width <= 0 || im.height <= 0) return true;
+  final targetW = math.min(240, im.width);
+  final small = targetW < im.width ? img.copyResize(im, width: targetW) : im;
   var darkPixels = 0;
   final total = small.width * small.height;
   for (final p in small) {
@@ -235,6 +251,13 @@ bool isNearBlankBitmap(Uint8List imageBytes, {double inkRatioThreshold = 0.0025}
     if (lum < 235) darkPixels++;
   }
   return total > 0 && (darkPixels / total) < inkRatioThreshold;
+}
+
+/// Returns true when a rendered page bitmap is almost uniformly white/blank.
+bool isNearBlankBitmap(Uint8List imageBytes, {double inkRatioThreshold = 0.0025}) {
+  final im = img.decodeImage(imageBytes);
+  if (im == null) return false;
+  return isNearBlankRawImage(im, inkRatioThreshold: inkRatioThreshold);
 }
 
 /// Trims bright paper margins from a rendered page bitmap, returning `[x, y, w, h]`
@@ -554,6 +577,7 @@ String _escapeXml(String s) {
 
 /// Generates an OpenXML `.docx` archive from extracted page text / page images.
 Uint8List buildDocxBytes(List<DocxPageContent> pages) {
+  if (pages.isEmpty) failUser('This PDF has no pages.');
   const emuPerPt = 12700;
   const maxW = 6120130;
   const maxH = 8900000;
@@ -582,12 +606,14 @@ Uint8List buildDocxBytes(List<DocxPageContent> pages) {
 
     final id = 'page${i + 1}';
     put('word/media/$id.jpeg', page.fallbackJpeg!);
+    final safeW = math.max(1, page.widthPt);
+    final safeH = math.max(1, page.heightPt);
     final k = math.min(
-      maxW / (page.widthPt * emuPerPt),
-      maxH / (page.heightPt * emuPerPt),
+      maxW / (safeW * emuPerPt),
+      maxH / (safeH * emuPerPt),
     );
-    final cx = (page.widthPt * emuPerPt * k).round();
-    final cy = (page.heightPt * emuPerPt * k).round();
+    final cx = (safeW * emuPerPt * k).round();
+    final cy = (safeH * emuPerPt * k).round();
     rels.write(
       '<Relationship Id="$id" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/$id.jpeg"/>',
     );
@@ -678,13 +704,39 @@ String compareTextPages(
     }
     final linesA = a.split('\n').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
     final linesB = b.split('\n').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
-    final setA = linesA.toSet();
-    final setB = linesB.toSet();
+    final countsA = <String, int>{};
     for (final line in linesA) {
-      if (!setB.contains(line)) buf.writeln('- $line');
+      countsA[line] = (countsA[line] ?? 0) + 1;
     }
+    final countsB = <String, int>{};
     for (final line in linesB) {
-      if (!setA.contains(line)) buf.writeln('+ $line');
+      countsB[line] = (countsB[line] ?? 0) + 1;
+    }
+    final diffs = <String>[];
+    final leftRem = Map<String, int>.from(countsB);
+    for (final line in linesA) {
+      final rem = leftRem[line] ?? 0;
+      if (rem > 0) {
+        leftRem[line] = rem - 1;
+      } else {
+        diffs.add('- $line');
+      }
+    }
+    final rightRem = Map<String, int>.from(countsA);
+    for (final line in linesB) {
+      final rem = rightRem[line] ?? 0;
+      if (rem > 0) {
+        rightRem[line] = rem - 1;
+      } else {
+        diffs.add('+ $line');
+      }
+    }
+    if (diffs.isEmpty) {
+      buf.writeln('(Whitespace / line-break differences only)');
+    } else {
+      for (final d in diffs) {
+        buf.writeln(d);
+      }
     }
     buf.writeln();
   }
@@ -698,8 +750,12 @@ String compareTextPages(
 Map<String, String> readBasicPdfInfo(Uint8List bytes) {
   final text = latin1.decode(bytes, allowInvalid: true);
   String extract(String key) {
-    final match = RegExp('/$key\\s*\\(([^)]*)\\)').firstMatch(text);
-    return match?.group(1)?.replaceAll(r'\(', '(').replaceAll(r'\)', ')') ?? '';
+    final match = RegExp('/$key\\s*\\(((?:[^()\\\\]|\\\\.)*)\\)').firstMatch(text);
+    final raw = match?.group(1) ?? '';
+    return raw
+        .replaceAll(r'\(', '(')
+        .replaceAll(r'\)', ')')
+        .replaceAll(r'\\', r'\');
   }
 
   return {

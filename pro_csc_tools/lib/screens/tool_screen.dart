@@ -1,7 +1,7 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:pro_csc_core/pro_csc_core.dart';
 
@@ -81,53 +81,72 @@ class _ToolScreenState extends State<ToolScreen> {
   Future<void> _pickFromDevice() async {
     final t = _tool;
     if (t == null) return;
-    if (t.input == ToolInputKind.images) {
-      final imgs = await PlatformFiles.pickImages(multi: true);
-      if (imgs.isNotEmpty) {
-        setState(() {
-          _files = [..._files, ...imgs];
-          _results = [];
-          _error = '';
-        });
-        _autosaveDraft();
+    try {
+      if (t.input == ToolInputKind.images) {
+        final imgs = await PlatformFiles.pickImages(multi: true);
+        if (imgs.isNotEmpty) {
+          setState(() {
+            _files = [..._files, ...imgs];
+            _results = [];
+            _error = '';
+          });
+          _autosaveDraft();
+        }
+        return;
       }
-      return;
-    }
 
-    final multi = t.input == ToolInputKind.pdfs;
-    final picked = await PlatformFiles.pickPdfs(multi: multi);
-    await _addPickedPdfs(picked, multi: multi);
+      final multi = t.input == ToolInputKind.pdfs;
+      final picked = await PlatformFiles.pickPdfs(multi: multi);
+      await _addPickedPdfs(picked, multi: multi);
+    } on UserError catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Could not read selected file: $e');
+    }
   }
 
   Future<void> _pickFromAppFiles() async {
     final t = _tool;
     if (t == null) return;
-    final multi = t.input == ToolInputKind.pdfs;
-    final picked = await showAppFilesPicker(context, widget.appState, multi: multi);
-    await _addPickedPdfs(picked, multi: multi);
+    try {
+      final multi = t.input == ToolInputKind.pdfs;
+      final picked = await showAppFilesPicker(context, widget.appState, multi: multi);
+      await _addPickedPdfs(picked, multi: multi);
+    } on UserError catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Could not open file: $e');
+    }
   }
 
   Future<void> _addPickedPdfs(List<PickedFile> picked, {required bool multi}) async {
     if (picked.isEmpty) return;
     final ok = <PickedFile>[];
     for (final f in (multi ? picked : [picked.first])) {
-      final bytes = await File(f.path).readAsBytes();
+      final file = File(f.path);
+      if (!file.existsSync()) continue;
+      final bytes = await file.readAsBytes();
       if (await widget.appState.backend.isEncrypted(bytes)) {
-        if (!mounted) return;
-        final pw = await showPromptDialog(
-          context,
-          title: 'Password-protected PDF',
-          subtitle: 'Enter the password for "${stemName(f.name)}" to use it here.',
-          placeholder: 'Password',
-          submitLabel: 'Unlock',
-          obscure: true,
-        );
-        if (pw == null || pw.isEmpty) continue;
-        final unlocked = await widget.appState.backend.unlockPdf(bytes, pw);
-        if (unlocked == null) {
-          setState(() => _error = 'That password did not open "${f.name}".');
-          continue;
+        // Owner-locked PDFs (no open password) unlock with empty string like app/.
+        var unlocked = await widget.appState.backend.unlockPdf(bytes, '');
+        var wrong = false;
+        while (unlocked == null) {
+          if (!mounted) return;
+          final pw = await showPromptDialog(
+            context,
+            title: 'Password-protected PDF',
+            subtitle: wrong
+                ? 'That password did not open "${stemName(f.name)}". Try again.'
+                : 'Enter the password for "${stemName(f.name)}" to use it here.',
+            placeholder: 'Password',
+            submitLabel: 'Unlock',
+            obscure: true,
+          );
+          if (pw == null || pw.isEmpty) break;
+          unlocked = await widget.appState.backend.unlockPdf(bytes, pw);
+          wrong = unlocked == null;
         }
+        if (unlocked == null) continue;
         final temp = File(
           p.join(
             widget.appState.storage.cacheDir.path,
@@ -158,9 +177,14 @@ class _ToolScreenState extends State<ToolScreen> {
     });
 
     try {
-      final inputs = [
-        for (final f in _files) NamedBytes(f.name, await File(f.path).readAsBytes()),
-      ];
+      final inputs = <NamedBytes>[];
+      for (final f in _files) {
+        final file = File(f.path);
+        if (!file.existsSync()) {
+          failUser('"${f.name}" is no longer available. Remove or re-pick it.');
+        }
+        inputs.add(NamedBytes(f.name, await file.readAsBytes()));
+      }
       final runOpts = Map<String, Object?>.from(_opts);
       if (t.id == 'fillSign') {
         final rawItems = (runOpts['items'] as List?) ?? const [];
@@ -178,6 +202,7 @@ class _ToolScreenState extends State<ToolScreen> {
       }
 
       final outs = await t.run(widget.appState.backend, inputs, runOpts);
+      if (outs.isEmpty) failUser('No output files were produced.');
       final base = stripPdfExt(_files.first.name);
       String nameOf(ToolOutput o) => o.fullName
           ? o.name
@@ -332,61 +357,141 @@ class _ToolScreenState extends State<ToolScreen> {
                 ],
               )
             else ...[
-              GroupCard(
-                children: [
-                  for (var i = 0; i < _files.length; i++)
-                    ListRow(
-                      title: _files[i].name,
-                      subtitle: formatSize(_files[i].size),
-                      leading: t.input == ToolInputKind.images
-                          ? const DocGlyph(DocKind.jpg)
-                          : const DocGlyph(DocKind.pdf),
-                      trailing: Row(
+              if (multi && _files.length > 1)
+                Container(
+                  decoration: BoxDecoration(
+                    color: c.surface,
+                    borderRadius: BorderRadius.circular(AppRadii.group),
+                    border: Border.all(color: c.lineStrong, width: 0.7),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: ReorderableListView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    buildDefaultDragHandles: false,
+                    itemCount: _files.length,
+                    onReorder: (oldIndex, newIndex) {
+                      setState(() {
+                        var target = newIndex;
+                        if (target > oldIndex) target -= 1;
+                        final item = _files.removeAt(oldIndex);
+                        _files.insert(target, item);
+                        _results = [];
+                      });
+                      _autosaveDraft();
+                    },
+                    itemBuilder: (_, i) {
+                      final f = _files[i];
+                      return Column(
+                        key: ObjectKey(f),
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (multi && _files.length > 1) ...[
-                            IconButton(
-                              icon: MdiIcon(
-                                Mdi.chevronUp,
-                                size: 20,
-                                color: i == 0 ? c.faint : c.ink,
-                              ),
-                              onPressed: i == 0
-                                  ? null
-                                  : () => setState(() {
-                                        final item = _files.removeAt(i);
-                                        _files.insert(i - 1, item);
-                                      }),
+                          if (i > 0) Container(height: 0.6, color: c.line),
+                          ListRow(
+                            title: f.name,
+                            subtitle: formatSize(f.size),
+                            leading: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                SizedBox(
+                                  width: 20,
+                                  child: Text(
+                                    '${i + 1}',
+                                    style: AppType.label(c.sub),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                t.input == ToolInputKind.images
+                                    ? const DocGlyph(DocKind.jpg)
+                                    : const DocGlyph(DocKind.pdf),
+                              ],
                             ),
-                            IconButton(
-                              icon: MdiIcon(
-                                Mdi.chevronDown,
-                                size: 20,
-                                color: i == _files.length - 1 ? c.faint : c.ink,
-                              ),
-                              onPressed: i == _files.length - 1
-                                  ? null
-                                  : () => setState(() {
-                                        final item = _files.removeAt(i);
-                                        _files.insert(i + 1, item);
-                                      }),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  icon: MdiIcon(
+                                    Mdi.chevronUp,
+                                    size: 19,
+                                    color: i == 0 ? c.faint : c.ink,
+                                  ),
+                                  onPressed: i == 0
+                                      ? null
+                                      : () {
+                                          setState(() {
+                                            final item = _files.removeAt(i);
+                                            _files.insert(i - 1, item);
+                                            _results = [];
+                                          });
+                                          _autosaveDraft();
+                                        },
+                                ),
+                                IconButton(
+                                  icon: MdiIcon(
+                                    Mdi.chevronDown,
+                                    size: 19,
+                                    color: i == _files.length - 1 ? c.faint : c.ink,
+                                  ),
+                                  onPressed: i == _files.length - 1
+                                      ? null
+                                      : () {
+                                          setState(() {
+                                            final item = _files.removeAt(i);
+                                            _files.insert(i + 1, item);
+                                            _results = [];
+                                          });
+                                          _autosaveDraft();
+                                        },
+                                ),
+                                ReorderableDragStartListener(
+                                  index: i,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                                    child: MdiIcon(Mdi.drag, size: 19, color: c.sub),
+                                  ),
+                                ),
+                                IconButton(
+                                  icon: MdiIcon(Mdi.close, size: 18, color: c.sub),
+                                  onPressed: () {
+                                    setState(() {
+                                      _files.removeAt(i);
+                                      _results = [];
+                                    });
+                                    _autosaveDraft();
+                                  },
+                                ),
+                              ],
                             ),
-                          ],
-                          IconButton(
-                            icon: MdiIcon(Mdi.close, size: 18, color: c.sub),
-                            onPressed: () {
-                              setState(() {
-                                _files.removeAt(i);
-                                _results = [];
-                              });
-                              _autosaveDraft();
-                            },
                           ),
                         ],
+                      );
+                    },
+                  ),
+                )
+              else
+                GroupCard(
+                  children: [
+                    for (var i = 0; i < _files.length; i++)
+                      ListRow(
+                        title: _files[i].name,
+                        subtitle: formatSize(_files[i].size),
+                        leading: t.input == ToolInputKind.images
+                            ? const DocGlyph(DocKind.jpg)
+                            : const DocGlyph(DocKind.pdf),
+                        trailing: IconButton(
+                          icon: MdiIcon(Mdi.close, size: 18, color: c.sub),
+                          onPressed: () {
+                            setState(() {
+                              _files.removeAt(i);
+                              _results = [];
+                            });
+                            _autosaveDraft();
+                          },
+                        ),
                       ),
-                    ),
-                ],
-              ),
+                  ],
+                ),
               if (multi) ...[
                 const SizedBox(height: 10),
                 Row(
@@ -461,74 +566,83 @@ class _ToolScreenState extends State<ToolScreen> {
                 onTap: () => _execute('preview'),
               ),
             ],
-            if (_error.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: c.accentSoft,
-                  borderRadius: BorderRadius.circular(AppRadii.control),
-                ),
-                child: Row(
-                  children: [
-                    MdiIcon(Mdi.alertCircleOutline, size: 18, color: c.accent),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(_error, style: AppType.small(c.accentInk))),
-                  ],
+            SmoothReveal(
+              visible: _error.isNotEmpty,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 14),
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: c.accentSoft,
+                    borderRadius: BorderRadius.circular(AppRadii.control),
+                  ),
+                  child: Row(
+                    children: [
+                      MdiIcon(Mdi.alertCircleOutline, size: 18, color: c.accent),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(_error, style: AppType.small(c.accentInk))),
+                    ],
+                  ),
                 ),
               ),
-            ],
-            if (_results.isNotEmpty) ...[
-              GroupLabel(
-                _results.length > 1 ? '${_results.length} files saved' : 'Saved',
-                actionLabel: 'Open Files',
-                onAction: () {
-                  Navigator.of(context).pop();
-                  widget.onOpenFiles();
-                },
-              ),
-              GroupCard(
+            ),
+            SmoothReveal(
+              visible: _results.isNotEmpty,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final r in _results)
-                    ListRow(
-                      title: stemName(r.name),
-                      subtitle: formatSize(r.size),
-                      leading: DocGlyph(docKindOf(r.name)),
-                      onTap: () {
-                        if (r.name.toLowerCase().endsWith('.pdf')) {
-                          widget.onOpenViewer(r.path, r.name);
-                        } else {
-                          PlatformFiles.openExternally(r.path);
-                        }
+                  GroupLabel(
+                    _results.length > 1 ? '${_results.length} files saved' : 'Saved',
+                    actionLabel: 'Open Files',
+                    onAction: () {
+                      Navigator.of(context).pop();
+                      widget.onOpenFiles();
+                    },
+                  ),
+                  GroupCard(
+                    children: [
+                      for (final r in _results)
+                        ListRow(
+                          title: stemName(r.name),
+                          subtitle: formatSize(r.size),
+                          leading: DocGlyph(docKindOf(r.name)),
+                          onTap: () {
+                            if (r.name.toLowerCase().endsWith('.pdf')) {
+                              widget.onOpenViewer(r.path, r.name);
+                            } else {
+                              PlatformFiles.openExternally(r.path);
+                            }
+                          },
+                          trailing: IconButton(
+                            icon: MdiIcon(Mdi.shareVariantOutline, size: 18, color: c.ink),
+                            onPressed: () => PlatformFiles.shareFile(r.path, title: r.name),
+                          ),
+                        ),
+                    ],
+                  ),
+                  if (_results.length > 1) ...[
+                    const SizedBox(height: 10),
+                    AppBtn(
+                      'Share all as one ZIP',
+                      icon: Mdi.folderZipOutline,
+                      kind: BtnKind.secondary,
+                      onTap: () async {
+                        final bytes = zipNamedFiles([
+                          for (final r in _results)
+                            NamedBytes(r.name, await File(r.path).readAsBytes()),
+                        ]);
+                        final z = widget.appState.storage.saveBytes(
+                          '${stripPdfExt(_files.first.name)}-all',
+                          'zip',
+                          bytes,
+                        );
+                        await PlatformFiles.shareFile(z.path, title: z.name);
                       },
-                      trailing: IconButton(
-                        icon: MdiIcon(Mdi.shareVariantOutline, size: 18, color: c.ink),
-                        onPressed: () => PlatformFiles.shareFile(r.path, title: r.name),
-                      ),
                     ),
+                  ],
                 ],
               ),
-              if (_results.length > 1) ...[
-                const SizedBox(height: 10),
-                AppBtn(
-                  'Share all as one ZIP',
-                  icon: Mdi.folderZipOutline,
-                  kind: BtnKind.secondary,
-                  onTap: () async {
-                    final bytes = zipNamedFiles([
-                      for (final r in _results)
-                        NamedBytes(r.name, await File(r.path).readAsBytes()),
-                    ]);
-                    final z = widget.appState.storage.saveBytes(
-                      '${stripPdfExt(_files.first.name)}-all',
-                      'zip',
-                      bytes,
-                    );
-                    await PlatformFiles.shareFile(z.path, title: z.name);
-                  },
-                ),
-              ],
-            ],
+            ),
           ],
         ),
       ),
@@ -613,78 +727,159 @@ class OptionsList extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (final def in defs)
-          if (def.visible == null || def.visible!(opts)) ...[
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Text(def.label, style: AppType.med(c.sub)),
-            ),
-            switch (def) {
-              SegOpt(:final key, :final choices, :final defaultValue) => Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (final ch in choices) ...[
-                          FilterChipPill(
-                            ch.$2,
-                            opts.str(key, defaultValue) == ch.$1,
-                            onTap: () => onChange({...opts, key: ch.$1}),
+          SmoothReveal(
+            visible: def.visible == null || def.visible!(opts),
+            child: Column(
+              key: ValueKey('opt-box-${def.key}'),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (def is! ToggleOpt)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(def.label, style: AppType.med(c.sub)),
+                  ),
+                switch (def) {
+                  SegOpt(:final key, :final choices, :final defaultValue) =>
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: (choices.length >= 2 &&
+                              choices.length <= 3 &&
+                              choices.every((ch) => ch.$2.length <= 16))
+                          ? SegmentedPill<String>(
+                              items: choices,
+                              value: opts.str(key, defaultValue),
+                              onChanged: (v) => onChange({...opts, key: v}),
+                            )
+                          : SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: [
+                                  for (final ch in choices) ...[
+                                    FilterChipPill(
+                                      ch.$2,
+                                      opts.str(key, defaultValue) == ch.$1,
+                                      onTap: () => onChange({...opts, key: ch.$1}),
+                                    ),
+                                    const SizedBox(width: 8),
+                                  ],
+                                ],
+                              ),
+                            ),
+                    ),
+                  ToggleOpt(:final key, :final defaultValue) => Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: GroupCard(
+                        children: [
+                          ListRow(
+                            title: def.label,
+                            onTap: () => onChange(
+                              {...opts, key: !opts.flag(key, defaultValue)},
+                            ),
+                            trailing: Switch(
+                              value: opts.flag(key, defaultValue),
+                              activeThumbColor: c.accent,
+                              onChanged: (v) => onChange({...opts, key: v}),
+                            ),
                           ),
-                          const SizedBox(width: 8),
                         ],
-                      ],
-                    ),
-                  ),
-                ),
-              ToggleOpt(:final key, :final defaultValue) => Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: GroupCard(
-                    children: [
-                      ListRow(
-                        title: def.label,
-                        onTap: () =>
-                            onChange({...opts, key: !opts.flag(key, defaultValue)}),
-                        trailing: Switch(
-                          value: opts.flag(key, defaultValue),
-                          activeThumbColor: c.accent,
-                          onChanged: (v) => onChange({...opts, key: v}),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              TextOpt(:final key, :final placeholder, :final fieldKind, :final stripPattern) =>
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: TextFormField(
-                    initialValue: opts.str(key),
-                    obscureText: fieldKind == FieldKind.password,
-                    keyboardType: switch (fieldKind) {
-                      FieldKind.decimal =>
-                        const TextInputType.numberWithOptions(decimal: true),
-                      FieldKind.integer => TextInputType.number,
-                      _ => TextInputType.text,
-                    },
-                    style: AppType.body(c.ink),
-                    decoration: InputDecoration(
-                      hintText: placeholder,
-                      filled: true,
-                      fillColor: c.surface,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppRadii.control),
-                        borderSide: BorderSide(color: c.lineStrong),
                       ),
                     ),
-                    onChanged: (v) {
-                      final cleaned = stripPattern != null ? v.replaceAll(stripPattern, '') : v;
-                      onChange({...opts, key: cleaned});
-                    },
-                  ),
-                ),
-            },
-          ],
+                  TextOpt(
+                    :final key,
+                    :final placeholder,
+                    :final fieldKind,
+                    :final stripPattern,
+                  ) =>
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: _OptTextField(
+                        key: ValueKey('opt-field-$key'),
+                        initialValue: opts.str(key),
+                        placeholder: placeholder,
+                        fieldKind: fieldKind,
+                        stripPattern: stripPattern,
+                        onChanged: (v) => onChange({...opts, key: v}),
+                      ),
+                    ),
+                },
+              ],
+            ),
+          ),
       ],
+    );
+  }
+}
+
+class _OptTextField extends StatefulWidget {
+  final String initialValue;
+  final String placeholder;
+  final FieldKind fieldKind;
+  final RegExp? stripPattern;
+  final ValueChanged<String> onChanged;
+
+  const _OptTextField({
+    super.key,
+    required this.initialValue,
+    required this.placeholder,
+    required this.fieldKind,
+    required this.stripPattern,
+    required this.onChanged,
+  });
+
+  @override
+  State<_OptTextField> createState() => _OptTextFieldState();
+}
+
+class _OptTextFieldState extends State<_OptTextField> {
+  late bool _obscure = widget.fieldKind == FieldKind.password;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PaletteScope.of(context);
+    final isPassword = widget.fieldKind == FieldKind.password;
+    return TextFormField(
+      initialValue: widget.initialValue,
+      obscureText: isPassword && _obscure,
+      keyboardType: switch (widget.fieldKind) {
+        FieldKind.decimal => const TextInputType.numberWithOptions(decimal: true),
+        FieldKind.integer => TextInputType.number,
+        _ => TextInputType.text,
+      },
+      inputFormatters: [
+        if (widget.stripPattern != null)
+          FilteringTextInputFormatter.deny(widget.stripPattern!),
+      ],
+      style: AppType.body(c.ink),
+      decoration: InputDecoration(
+        hintText: widget.placeholder,
+        filled: true,
+        fillColor: c.surface,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadii.control),
+          borderSide: BorderSide(color: c.lineStrong),
+        ),
+        suffixIcon: isPassword
+            ? IconButton(
+                tooltip: _obscure ? 'Show password' : 'Hide password',
+                icon: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 160),
+                  child: MdiIcon(
+                    _obscure ? Mdi.eyeOutline : Mdi.eyeOffOutline,
+                    key: ValueKey(_obscure),
+                    size: 20,
+                    color: c.sub,
+                  ),
+                ),
+                onPressed: () => setState(() => _obscure = !_obscure),
+              )
+            : null,
+      ),
+      onChanged: (v) {
+        final cleaned = widget.stripPattern != null
+            ? v.replaceAll(widget.stripPattern!, '')
+            : v;
+        widget.onChanged(cleaned);
+      },
     );
   }
 }

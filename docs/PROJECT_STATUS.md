@@ -24,8 +24,9 @@
 |---|---|---|---|
 | **32-Tool PDF / Image / Workflow Core** | **Complete** | Add 76 CSC tools (`FEATURES.md`) | Tested via `pro_csc_core_test.dart` |
 | **Native Android Engine (`MainActivity.kt`)** | **Complete** | Add `NotoSansDevanagari` PDF support | Path-based IPC + R8 keep rules active |
-| **Scanner & Review Editors** | **Complete** | Batch auto-scan folder preset | Live YUV quad, Crop Loupe, Cleanup, Markup, Reorder, Apply-all |
-| **Passport Photo Print Studio** | **Complete** | Add PVC Card CR-80 Studio (`v3.3`) | `PassportWorkingImage`, manual brush, multi-page sheet PDF/JPG |
+| **Scanner & Review Editors** | **Complete** | Batch auto-scan folder preset | Live YUV quad, Crop Loupe, Cleanup, Markup, Reorder, Apply-all; Tool #1 audited (`PopScope`, picker error SnackBar, smooth Capture↔Review transitions) |
+| **Passport Photo Print Studio** | **Complete** | Add PVC Card CR-80 Studio (`v3.3`) | Tool #2 audited: `PassportWorkingImage`, ML Kit cutout, auto face fit, manual brush, custom count, multi-page sheet PDF/JPG, resilient pickers |
+| **Tool-by-Tool Audit & Smooth Animations** | **Complete (`32 / 32`)** | CI Flutter/Dart run & device QA (`v3.1` CSC expansion next) | All 32 tools audited + smooth nav/pill/segmented/reorder/options/organize/crop/fillSign/watermark/redact/password/workflow animations restored (`main.dart`, `kit.dart`, `tool_screen.dart`, `page_editors.dart`) & tracked in [`TOOL_AUDIT_AND_ANIMATION_LOG.md`](TOOL_AUDIT_AND_ANIMATION_LOG.md) |
 | **Dark Red Visual Theme & Icons** | **Complete** | Localization switcher | Light & Dark Dark-Red palette (`#B91C1C`/`#DC2626`), zero orange tokens |
 | **Google Drive 2-Way File Sync** | **Complete** | Sync encrypted SQLite DB snapshots | Uses `DriveSyncManager` + `drive.file` scope |
 | **SQLite CSC Business Engine** | **Planned (`v3.1.0`)** | 10-table `pro_csc.db` (`WAL`) | Schema finalized in `DATABASE_SCHEMA.md` |

@@ -104,22 +104,70 @@ class _ProCscToolsAppState extends State<ProCscToolsApp> {
   }
 }
 
+const Cubic _emphCurve = Cubic(0.22, 1.0, 0.36, 1.0);
+
+Route<void> _smoothSlideRoute(Widget page) {
+  return PageRouteBuilder<void>(
+    transitionDuration: const Duration(milliseconds: 360),
+    reverseTransitionDuration: const Duration(milliseconds: 280),
+    pageBuilder: (_, __, ___) => page,
+    transitionsBuilder: (_, anim, secondary, child) {
+      final curved = CurvedAnimation(parent: anim, curve: _emphCurve);
+      final outCurved = CurvedAnimation(parent: secondary, curve: _emphCurve);
+      return SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0.18, 0),
+          end: Offset.zero,
+        ).animate(curved),
+        child: FadeTransition(
+          opacity: Tween<double>(begin: 0.0, end: 1.0).animate(
+            CurvedAnimation(parent: anim, curve: const Interval(0.0, 0.7)),
+          ),
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: Offset.zero,
+              end: const Offset(-0.08, 0),
+            ).animate(outCurved),
+            child: child,
+          ),
+        ),
+      );
+    },
+  );
+}
+
+Route<void> _modalSlideUpRoute(Widget page) {
+  return PageRouteBuilder<void>(
+    transitionDuration: const Duration(milliseconds: 400),
+    reverseTransitionDuration: const Duration(milliseconds: 300),
+    pageBuilder: (_, __, ___) => page,
+    transitionsBuilder: (_, anim, __, child) {
+      final curved = CurvedAnimation(parent: anim, curve: _emphCurve);
+      return SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, 1.0),
+          end: Offset.zero,
+        ).animate(curved),
+        child: child,
+      );
+    },
+  );
+}
+
 class _MainShell extends StatelessWidget {
   final AppState appState;
   const _MainShell({required this.appState});
 
   void _openViewer(BuildContext context, String path, String name) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ViewerScreen(path: path, name: name),
-      ),
+      _smoothSlideRoute(ViewerScreen(path: path, name: name)),
     );
   }
 
   void _openScanner(BuildContext context, {String? scanId}) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ScannerScreen(
+      _modalSlideUpRoute(
+        ScannerScreen(
           appState: appState,
           scanId: scanId,
           onOpenViewer: (p, n) => _openViewer(context, p, n),
@@ -135,8 +183,8 @@ class _MainShell extends StatelessWidget {
     }
     if (id == 'passportPhoto') {
       Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => PassportPhotoScreen(
+        _smoothSlideRoute(
+          PassportPhotoScreen(
             appState: appState,
             onOpenViewer: (p, n) => _openViewer(context, p, n),
             onOpenFiles: () => appState.setTab(AppTab.files),
@@ -146,8 +194,8 @@ class _MainShell extends StatelessWidget {
       return;
     }
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ToolScreen(
+      _smoothSlideRoute(
+        ToolScreen(
           appState: appState,
           toolId: id,
           resume: resume,
@@ -163,29 +211,35 @@ class _MainShell extends StatelessWidget {
     final c = PaletteScope.of(context);
     final wide = MediaQuery.of(context).size.width >= 820;
 
-    final body = switch (appState.activeTab) {
-      AppTab.tools => HomeScreen(
-          appState: appState,
-          onOpenTool: (id, {resume = false}) => _openTool(context, id, resume: resume),
-          onOpenScanner: () => _openScanner(context),
-          onOpenViewer: (p, n) => _openViewer(context, p, n),
-        ),
-      AppTab.allTools => AllToolsScreen(
-          appState: appState,
-          onOpenTool: (id) => _openTool(context, id),
-          onOpenScanner: () => _openScanner(context),
-        ),
-      AppTab.files => FilesScreen(
-          appState: appState,
-          onOpenViewer: (p, n) => _openViewer(context, p, n),
-          onEditScan: (id) => _openScanner(context, scanId: id),
-          onOpenScanner: () => _openScanner(context),
-        ),
-      AppTab.settings => SettingsScreen(
-          appState: appState,
-          onOpenScanner: () => _openScanner(context),
-        ),
-    };
+    final body = _AnimatedTabBody(
+      activeTab: appState.activeTab,
+      child: KeyedSubtree(
+        key: ValueKey(appState.activeTab),
+        child: switch (appState.activeTab) {
+          AppTab.tools => HomeScreen(
+              appState: appState,
+              onOpenTool: (id, {resume = false}) => _openTool(context, id, resume: resume),
+              onOpenScanner: () => _openScanner(context),
+              onOpenViewer: (p, n) => _openViewer(context, p, n),
+            ),
+          AppTab.allTools => AllToolsScreen(
+              appState: appState,
+              onOpenTool: (id) => _openTool(context, id),
+              onOpenScanner: () => _openScanner(context),
+            ),
+          AppTab.files => FilesScreen(
+              appState: appState,
+              onOpenViewer: (p, n) => _openViewer(context, p, n),
+              onEditScan: (id) => _openScanner(context, scanId: id),
+              onOpenScanner: () => _openScanner(context),
+            ),
+          AppTab.settings => SettingsScreen(
+              appState: appState,
+              onOpenScanner: () => _openScanner(context),
+            ),
+        },
+      ),
+    );
 
     if (wide) {
       return Scaffold(
@@ -223,16 +277,30 @@ class _MainShell extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (draft != null && draftTool != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-                      child: _ResumeBar(
-                        tool: draftTool,
-                        fileCount: draft.files.length,
-                        onOpen: () => _openTool(context, draftTool.id, resume: true),
-                        onDiscard: () => appState.setDraft(null),
-                      ),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 280),
+                    switchInCurve: _emphCurve,
+                    switchOutCurve: Curves.easeIn,
+                    transitionBuilder: (w, anim) => SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0, 0.35),
+                        end: Offset.zero,
+                      ).animate(anim),
+                      child: FadeTransition(opacity: anim, child: w),
                     ),
+                    child: (draft != null && draftTool != null)
+                        ? Padding(
+                            key: ValueKey('draft-${draftTool.id}-${draft.files.length}'),
+                            padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+                            child: _ResumeBar(
+                              tool: draftTool,
+                              fileCount: draft.files.length,
+                              onOpen: () => _openTool(context, draftTool.id, resume: true),
+                              onDiscard: () => appState.setDraft(null),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
                   _MobileNavPill(
                     activeTab: appState.activeTab,
                     onSelectTab: appState.setTab,
@@ -243,6 +311,49 @@ class _MainShell extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _AnimatedTabBody extends StatefulWidget {
+  final AppTab activeTab;
+  final Widget child;
+
+  const _AnimatedTabBody({
+    required this.activeTab,
+    required this.child,
+  });
+
+  @override
+  State<_AnimatedTabBody> createState() => _AnimatedTabBodyState();
+}
+
+class _AnimatedTabBodyState extends State<_AnimatedTabBody> {
+  int _dir = 1;
+
+  @override
+  void didUpdateWidget(covariant _AnimatedTabBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.activeTab != widget.activeTab) {
+      _dir = widget.activeTab.index >= oldWidget.activeTab.index ? 1 : -1;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 280),
+      switchInCurve: _emphCurve,
+      switchOutCurve: Curves.easeIn,
+      transitionBuilder: (child, anim) {
+        final isIncoming = child.key == ValueKey(widget.activeTab);
+        final offset = isIncoming ? Offset(0.18 * _dir, 0) : Offset(-0.14 * _dir, 0);
+        return SlideTransition(
+          position: Tween<Offset>(begin: offset, end: Offset.zero).animate(anim),
+          child: FadeTransition(opacity: anim, child: child),
+        );
+      },
+      child: widget.child,
     );
   }
 }
@@ -466,57 +577,78 @@ class _MobileNavPill extends StatelessWidget {
               borderRadius: BorderRadius.circular(999),
               border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
             ),
-            child: Row(
-              children: [
-                for (final slot in slots)
-                  Expanded(
-                    child: TapBounce(
-                      scaleTo: 0.88,
-                      borderRadius: BorderRadius.circular(999),
-                      onTap: () => onSelectTab(slot.$1),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 220),
-                        height: double.infinity,
-                        alignment: Alignment.center,
+            child: LayoutBuilder(
+              builder: (_, box) {
+                final activeIdx = slots.indexWhere((s) => s.$1 == activeTab);
+                final idx = activeIdx < 0 ? 0 : activeIdx;
+                final slotW = box.maxWidth / slots.length;
+                return Stack(
+                  children: [
+                    AnimatedPositioned(
+                      duration: const Duration(milliseconds: 280),
+                      curve: Curves.easeOutBack,
+                      left: slotW * idx,
+                      top: 0,
+                      bottom: 0,
+                      width: slotW,
+                      child: Container(
                         decoration: BoxDecoration(
-                          color: activeTab == slot.$1
-                              ? c.accent
-                              : Colors.transparent,
+                          color: c.accent,
                           borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            MdiIcon(
-                              slot.$2,
-                              size: slot.$1 == activeTab ? 19 : 18,
-                              color: slot.$1 == activeTab
-                                  ? Colors.white
-                                  : c.onPanel.withValues(alpha: 0.85),
-                              semanticLabel: slot.$3,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              slot.$3,
-                              style: TextStyle(
-                                fontFamily: 'Poppins',
-                                fontSize: 10,
-                                fontWeight: slot.$1 == activeTab
-                                    ? FontWeight.w600
-                                    : FontWeight.w500,
-                                color: slot.$1 == activeTab
-                                    ? Colors.white
-                                    : c.onPanel.withValues(alpha: 0.82),
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
                         ),
                       ),
                     ),
-                  ),
-              ],
+                    Row(
+                      children: [
+                        for (final slot in slots)
+                          Expanded(
+                            child: TapBounce(
+                              scaleTo: 0.88,
+                              borderRadius: BorderRadius.circular(999),
+                              onTap: () => onSelectTab(slot.$1),
+                              child: SizedBox(
+                                height: double.infinity,
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    AnimatedScale(
+                                      scale: slot.$1 == activeTab ? 1.06 : 1.0,
+                                      duration: const Duration(milliseconds: 200),
+                                      child: MdiIcon(
+                                        slot.$2,
+                                        size: 18,
+                                        color: slot.$1 == activeTab
+                                            ? Colors.white
+                                            : c.onPanel.withValues(alpha: 0.85),
+                                        semanticLabel: slot.$3,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      slot.$3,
+                                      style: TextStyle(
+                                        fontFamily: 'Poppins',
+                                        fontSize: 10,
+                                        fontWeight: slot.$1 == activeTab
+                                            ? FontWeight.w600
+                                            : FontWeight.w500,
+                                        color: slot.$1 == activeTab
+                                            ? Colors.white
+                                            : c.onPanel.withValues(alpha: 0.82),
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ),

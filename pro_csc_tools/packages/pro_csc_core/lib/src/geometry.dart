@@ -42,6 +42,7 @@ const List<(String, String)> scanPageSizes = [
 
 /// Parses `"1-3, 5, 8-"` against [pageCount] into 0-based page index groups.
 List<List<int>> parseRanges(String str, int pageCount) {
+  if (pageCount <= 0) failUser('This PDF has no pages.');
   final parts = str
       .split(',')
       .map((s) => s.trim())
@@ -50,12 +51,22 @@ List<List<int>> parseRanges(String str, int pageCount) {
   if (parts.isEmpty) failUser('Enter page ranges, e.g. 1-3, 5');
   return parts.map((part) {
     final ab = part.split('-').map((s) => s.trim()).toList();
-    final start = math.max(1, int.tryParse(ab[0]) ?? 1);
+    if (ab.length > 2 || ab[0].isEmpty) {
+      failUser('Invalid range "$part". Use e.g. 1-3, 5.');
+    }
+    final rawStart = int.tryParse(ab[0]);
+    if (rawStart == null) failUser('Invalid range "$part".');
+    int? rawEnd;
+    if (ab.length == 2 && ab[1].isNotEmpty) {
+      rawEnd = int.tryParse(ab[1]);
+      if (rawEnd == null) failUser('Invalid range "$part".');
+    }
+    final start = math.max(1, rawStart);
     final end = math.min(
       pageCount,
-      ab.length < 2 ? start : (int.tryParse(ab[1]) ?? pageCount),
+      ab.length < 2 ? start : (rawEnd ?? pageCount),
     );
-    if (start > end) {
+    if (rawStart < 1 || start > end) {
       failUser('"$part" is outside pages 1–$pageCount');
     }
     return [for (var p = start - 1; p < end; p++) p];

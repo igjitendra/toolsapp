@@ -277,7 +277,7 @@ class _FakeDriveApi implements DriveApi {
 }
 
 void main() {
-  test('parseRanges parses ranges and rejects out-of-bounds', () {
+  test('parseRanges parses ranges and rejects out-of-bounds or malformed', () {
     expect(
       parseRanges('1-2, 4, 5-', 6),
       [
@@ -287,6 +287,10 @@ void main() {
       ],
     );
     expect(() => parseRanges('9', 6), throwsA(isA<UserError>()));
+    expect(() => parseRanges('-3', 6), throwsA(isA<UserError>()));
+    expect(() => parseRanges('0-2', 6), throwsA(isA<UserError>()));
+    expect(() => parseRanges('1-3-5', 6), throwsA(isA<UserError>()));
+    expect(() => parseRanges('1-2', 0), throwsA(isA<UserError>()));
   });
 
   test('placeOnPage and placeTurned align across page rotations', () {
@@ -559,6 +563,494 @@ void main() {
     expect(fit.panX, inInclusiveRange(-1.0, 1.0));
     expect(fit.panY, inInclusiveRange(-1.0, 1.0));
   });
+
+  test('organize, rotate, and flip tools handle defaults and options', () async {
+    final spy = _OrganizeSpyBackend();
+    final pdf = [NamedBytes('doc.pdf', Uint8List.fromList([1, 2, 3]))];
+
+    await toolById('organize')!.run(spy, pdf, const {});
+    expect(spy.lastOrder?.map((o) => o.index).toList(), [0, 1]);
+
+    await toolById('organize')!.run(spy, pdf, {
+      'order': [
+        const PageOrder(index: 1, rot: 90).toJson(),
+        const PageOrder(index: 0, deleted: true).toJson(),
+      ],
+    });
+    expect(spy.lastOrder?.length, 2);
+    expect(spy.lastOrder?.first.index, 1);
+    expect(spy.lastOrder?.first.rot, 90);
+    expect(spy.lastOrder?.last.deleted, isTrue);
+
+    spy.mockPageCount = 0;
+    await expectLater(
+      () => toolById('organize')!.run(spy, pdf, const {}),
+      throwsA(isA<UserError>()),
+    );
+
+    await toolById('rotate')!.run(spy, pdf, const {'angle': '180', 'pages': '1-2'});
+    expect(spy.lastAngle, 180);
+    expect(spy.lastPagesSpec, '1-2');
+
+    await toolById('flip')!.run(spy, pdf, const {'axis': 'both'});
+    expect(spy.lastAxis, 'both');
+  });
+
+  test('nup, crop, and removeBlankPages forward options and detect blank raw images', () async {
+    final blankRaw = img.decodePng(_samplePng(blank: true))!;
+    final contentRaw = img.decodePng(_samplePng(blank: false))!;
+    expect(isNearBlankRawImage(blankRaw), isTrue);
+    expect(isNearBlankRawImage(contentRaw), isFalse);
+
+    final spy = _SheetSpyBackend();
+    final pdf = [NamedBytes('doc.pdf', Uint8List.fromList([4, 5, 6]))];
+
+    await toolById('nup')!.run(spy, pdf, const {'perSheet': '9', 'lines': true});
+    expect(spy.lastPerSheet, '9');
+    expect(spy.lastLines, isTrue);
+
+    await toolById('crop')!.run(spy, pdf, const {
+      'mode': 'crop',
+      'boxes': {
+        '0': [0.1, 0.1, 0.8, 0.8],
+      },
+    });
+    expect(spy.lastCropMode, 'crop');
+    expect(spy.lastCropBoxes?['0'], [0.1, 0.1, 0.8, 0.8]);
+
+    await toolById('crop')!.run(spy, pdf, const {'mode': 'resize', 'size': 'Letter'});
+    expect(spy.lastCropMode, 'resize');
+    expect(spy.lastCropSize, 'Letter');
+
+    await toolById('removeBlankPages')!.run(spy, pdf, const {'dedupe': true});
+    expect(spy.lastDedupe, isTrue);
+  });
+
+  test('fillSign, watermark, and pageNumbers forward options cleanly', () async {
+    final spy = _StampSpyBackend();
+    final pdf = [NamedBytes('doc.pdf', Uint8List.fromList([7, 8, 9]))];
+
+    await expectLater(
+      () => toolById('fillSign')!.run(spy, pdf, const {}),
+      throwsA(isA<UserError>()),
+    );
+
+    final imgBytes = Uint8List.fromList([137, 80, 78, 71]);
+    await toolById('fillSign')!.run(spy, pdf, {
+      'items': [
+        const SignItem(
+          page: 0,
+          kind: 'text',
+          x: 0.2,
+          y: 0.3,
+          size: 0.03,
+          text: 'Approved',
+          color: '#1D4ED8',
+          angle: 15,
+          opacity: 0.75,
+        ).toJson(),
+        const SignItem(
+          page: 0,
+          kind: 'image',
+          x: 0.4,
+          y: 0.5,
+          w: 0.3,
+          h: 0.12,
+          path: 'sig.png',
+        ).toJson(),
+      ],
+      '_resolvedImages': {'sig.png': imgBytes},
+    });
+    expect(spy.lastSignItems?.length, 2);
+    expect(spy.lastSignItems?.first.color, '#1D4ED8');
+    expect(spy.lastSignItems?.first.angle, 15);
+    expect(spy.lastSignImages?['sig.png'], imgBytes);
+
+    final wm = watermarkLayout('CONFIDENTIAL', 595, 842, 1.0);
+    expect(wm.fontSize, greaterThan(20));
+    expect(wm.angleRad, greaterThan(0.5));
+
+    await toolById('watermark')!.run(spy, pdf, const {
+      'text': 'DRAFT',
+      'opacity': '0.35',
+      'scale': '1.4',
+    });
+    expect(spy.lastWatermarkText, 'DRAFT');
+    expect(spy.lastWatermarkOpacity, closeTo(0.35, 0.001));
+    expect(spy.lastWatermarkScale, closeTo(1.4, 0.001));
+
+    await toolById('pageNumbers')!.run(spy, pdf, const {
+      'position': 'right',
+      'format': 'of',
+    });
+    expect(spy.lastNumberPos, 'right');
+    expect(spy.lastNumberFmt, 'of');
+  });
+
+  test('redact, metadata, and qrPdf tools handle options and basic PDF info', () async {
+    final info = readBasicPdfInfo(
+      Uint8List.fromList(utf8.encode(r'%PDF-1.4 /Title (Invoice \(2026\)) /Author (CSC)')),
+    );
+    expect(info['title'], 'Invoice (2026)');
+    expect(info['author'], 'CSC');
+
+    final spy = _InspectSpyBackend();
+    final pdf = [NamedBytes('doc.pdf', Uint8List.fromList([3, 1, 4]))];
+
+    await expectLater(
+      () => toolById('redact')!.run(spy, pdf, const {}),
+      throwsA(isA<UserError>()),
+    );
+
+    await toolById('redact')!.run(spy, pdf, const {
+      'boxes': {
+        '0': [
+          [0.1, 0.2, 0.3, 0.05],
+        ],
+      },
+    });
+    expect(spy.lastRedactBoxes?['0']?.length, 1);
+
+    await toolById('metadata')!.run(spy, pdf, const {
+      'title': 'Form 16',
+      'author': 'Center',
+      'subject': 'Tax',
+      'keywords': '2026, pan',
+    });
+    expect(spy.lastTitle, 'Form 16');
+    expect(spy.lastKeywords, '2026, pan');
+
+    await toolById('qrPdf')!.run(spy, pdf, const {
+      'data': 'upi://pay?pa=test@upi',
+      'corner': 'tl',
+    });
+    expect(spy.lastQrData, 'upi://pay?pa=test@upi');
+    expect(spy.lastQrCorner, 'tl');
+  });
+
+  test('compress, password, and unlock tools validate and forward options', () async {
+    final spy = _SecuritySpyBackend();
+    final pdf = [NamedBytes('doc.pdf', Uint8List.fromList([9, 8, 7]))];
+
+    await toolById('compress')!.run(spy, pdf, const {'mode': 'level', 'quality': '35'});
+    expect(spy.lastQuality, 35);
+
+    await toolById('compress')!.run(spy, pdf, const {'mode': 'size', 'targetMB': '1.5'});
+    expect(spy.lastTargetMb, '1.5');
+
+    await expectLater(
+      () => toolById('password')!.run(spy, pdf, const {'password': ''}),
+      throwsA(isA<UserError>()),
+    );
+    await toolById('password')!.run(spy, pdf, const {'password': 'secret'});
+    expect(spy.lastPassword, 'secret');
+
+    await toolById('unlock')!.run(spy, pdf, const {});
+    expect(spy.removedPassword, isTrue);
+  });
+
+  test('ocr, imagesToPdf, pdfToImages, and pdfToText validate inputs and outputs', () async {
+    final spy = _ConvertSpyBackend();
+    final pdf = [NamedBytes('doc.pdf', Uint8List.fromList([1, 3, 5]))];
+
+    final ocrOut = await toolById('ocr')!.run(spy, pdf, const {});
+    expect(ocrOut.single.name, 'searchable');
+    expect(spy.ranOcr, isTrue);
+
+    final imgOut = await toolById('imagesToPdf')!.run(
+      spy,
+      [
+        NamedBytes('p1.png', _samplePng(w: 120, h: 180)),
+        NamedBytes('p2.png', _samplePng(w: 180, h: 120)),
+      ],
+      const {'pageSize': 'fit', 'margin': false},
+    );
+    expect(utf8.decode(imgOut.single.bytes.sublist(0, 4)), '%PDF');
+
+    final singleImg = await toolById('pdfToImages')!.run(spy, pdf, const {
+      'format': 'png',
+      'quality': '1200',
+    });
+    expect(singleImg.single.ext, 'png');
+    expect(spy.lastImageQuality, '1200');
+
+    spy.pageImagesToReturn = [
+      NamedBytes('page-001.jpg', _samplePng()),
+      NamedBytes('page-002.jpg', _samplePng()),
+    ];
+    final multiImg = await toolById('pdfToImages')!.run(spy, pdf, const {'format': 'jpg'});
+    expect(multiImg.single.ext, 'zip');
+
+    spy.pageImagesToReturn = const [];
+    await expectLater(
+      () => toolById('pdfToImages')!.run(spy, pdf, const {}),
+      throwsA(isA<UserError>()),
+    );
+
+    final mdOut = await toolById('pdfToText')!.run(spy, pdf, const {'format': 'md'});
+    expect(mdOut.single.ext, 'md');
+    expect(utf8.decode(mdOut.single.bytes), contains('## Page 1'));
+
+    spy.mockTexts = ['   ', '\n'];
+    await expectLater(
+      () => toolById('pdfToText')!.run(spy, pdf, const {'format': 'txt'}),
+      throwsA(isA<UserError>()),
+    );
+  });
+
+  test('pdfToDocx, comparePdfs, and workflow handle edge cases and options', () async {
+    expect(() => buildDocxBytes(const []), throwsA(isA<UserError>()));
+
+    final docx = buildDocxBytes([
+      DocxPageContent(paragraphs: ['Heading', 'Body text here' * 5], widthPt: 0, heightPt: 0),
+      DocxPageContent(fallbackJpeg: _samplePng(), widthPt: 0, heightPt: 0),
+    ]);
+    expect(docx, isNotEmpty);
+
+    final multisetDiff = compareTextPages('a.pdf', ['Line\nLine'], 'b.pdf', ['Line']);
+    expect(multisetDiff, contains('- Line'));
+
+    final spy = _ConvertSpyBackend();
+    final pdf = [NamedBytes('doc.pdf', Uint8List.fromList([2, 4, 6]))];
+
+    final docxOut = await toolById('pdfToDocx')!.run(spy, pdf, const {});
+    expect(docxOut.single.ext, 'docx');
+
+    spy.mockTexts = const [];
+    await expectLater(
+      () => toolById('pdfToDocx')!.run(spy, pdf, const {}),
+      throwsA(isA<UserError>()),
+    );
+
+    spy.mockTexts = ['Alpha line', 'Beta line'];
+    final diffMd = await toolById('comparePdfs')!.run(spy, [...pdf, ...pdf], const {'output': 'md'});
+    expect(diffMd.single.ext, 'md');
+    expect(utf8.decode(diffMd.single.bytes), contains('Identical pages: 2 / 2'));
+
+    await expectLater(
+      () => runWorkflow(spy, const [], const [WorkflowStep(id: '1', op: 'compress')]),
+      throwsA(isA<UserError>()),
+    );
+    await expectLater(
+      () => runWorkflow(spy, pdf, const [WorkflowStep(id: '1', op: 'merge')]),
+      throwsA(isA<UserError>()),
+    );
+  });
+}
+
+class _ConvertSpyBackend extends _FakeBackend {
+  bool ranOcr = false;
+  String? lastImageQuality;
+  List<NamedBytes>? pageImagesToReturn;
+  List<String> mockTexts = ['First page text', 'Second page text'];
+
+  @override
+  Future<Uint8List> ocrPdf(Uint8List pdfBytes) async {
+    ranOcr = true;
+    return pdfBytes;
+  }
+
+  @override
+  Future<List<NamedBytes>> pdfToImages(
+    Uint8List pdfBytes,
+    String format,
+    String quality,
+  ) async {
+    lastImageQuality = quality;
+    return pageImagesToReturn ?? [NamedBytes('page-001.$format', _samplePng())];
+  }
+
+  @override
+  Future<List<String>> extractPageTexts(Uint8List pdfBytes) async => mockTexts;
+}
+
+class _SecuritySpyBackend extends _FakeBackend {
+  int? lastQuality;
+  String? lastTargetMb;
+  String? lastPassword;
+  bool removedPassword = false;
+
+  @override
+  Future<Uint8List> compress(Uint8List pdfBytes, int quality, {int? maxSide}) async {
+    lastQuality = quality;
+    return pdfBytes;
+  }
+
+  @override
+  Future<Uint8List> compressToSize(Uint8List pdfBytes, String targetMb) async {
+    lastTargetMb = targetMb;
+    return pdfBytes;
+  }
+
+  @override
+  Future<Uint8List> setPassword(Uint8List pdfBytes, String password) async {
+    lastPassword = password;
+    return pdfBytes;
+  }
+
+  @override
+  Future<Uint8List> removePassword(Uint8List pdfBytes) async {
+    removedPassword = true;
+    return pdfBytes;
+  }
+}
+
+class _InspectSpyBackend extends _FakeBackend {
+  Map<String, List<List<double>>>? lastRedactBoxes;
+  String? lastTitle;
+  String? lastKeywords;
+  String? lastQrData;
+  String? lastQrCorner;
+
+  @override
+  Future<Uint8List> redact(
+    Uint8List pdfBytes,
+    Map<String, List<List<double>>> boxes,
+  ) async {
+    lastRedactBoxes = boxes;
+    return pdfBytes;
+  }
+
+  @override
+  Future<Uint8List> writeMetadata(
+    Uint8List pdfBytes, {
+    required String title,
+    required String author,
+    required String subject,
+    required String keywords,
+  }) async {
+    lastTitle = title;
+    lastKeywords = keywords;
+    return pdfBytes;
+  }
+
+  @override
+  Future<Uint8List> stampQrOnPdf(
+    Uint8List pdfBytes,
+    String data,
+    String corner,
+  ) async {
+    lastQrData = data;
+    lastQrCorner = corner;
+    return pdfBytes;
+  }
+}
+
+class _StampSpyBackend extends _FakeBackend {
+  List<SignItem>? lastSignItems;
+  Map<String, Uint8List>? lastSignImages;
+  String? lastWatermarkText;
+  double? lastWatermarkOpacity;
+  double? lastWatermarkScale;
+  String? lastNumberPos;
+  String? lastNumberFmt;
+
+  @override
+  Future<Uint8List> fillAndSign(
+    Uint8List pdfBytes,
+    List<SignItem> items,
+    Map<String, Uint8List> images,
+  ) async {
+    lastSignItems = items;
+    lastSignImages = images;
+    return pdfBytes;
+  }
+
+  @override
+  Future<Uint8List> watermark(
+    Uint8List pdfBytes,
+    String text,
+    double opacity,
+    double scale,
+  ) async {
+    lastWatermarkText = text;
+    lastWatermarkOpacity = opacity;
+    lastWatermarkScale = scale;
+    return pdfBytes;
+  }
+
+  @override
+  Future<Uint8List> pageNumbers(
+    Uint8List pdfBytes,
+    String position,
+    String format,
+  ) async {
+    lastNumberPos = position;
+    lastNumberFmt = format;
+    return pdfBytes;
+  }
+}
+
+class _SheetSpyBackend extends _FakeBackend {
+  String? lastPerSheet;
+  bool? lastLines;
+  String? lastCropMode;
+  String? lastCropSize;
+  Map<String, List<double>>? lastCropBoxes;
+  bool? lastDedupe;
+
+  @override
+  Future<Uint8List> nUpPages(Uint8List pdfBytes, String perSheet, bool lines) async {
+    lastPerSheet = perSheet;
+    lastLines = lines;
+    return pdfBytes;
+  }
+
+  @override
+  Future<Uint8List> cropOrResize(
+    Uint8List pdfBytes,
+    String mode,
+    String sizeName,
+    Map<String, List<double>> boxes,
+  ) async {
+    lastCropMode = mode;
+    lastCropSize = sizeName;
+    lastCropBoxes = boxes;
+    return pdfBytes;
+  }
+
+  @override
+  Future<Uint8List> removeBlankPages(
+    Uint8List pdfBytes, {
+    bool removeDuplicates = false,
+  }) async {
+    lastDedupe = removeDuplicates;
+    return pdfBytes;
+  }
+}
+
+class _OrganizeSpyBackend extends _FakeBackend {
+  int mockPageCount = 2;
+  List<PageOrder>? lastOrder;
+  int? lastAngle;
+  String? lastPagesSpec;
+  String? lastAxis;
+
+  @override
+  Future<int> pageCount(Uint8List pdfBytes) async => mockPageCount;
+
+  @override
+  Future<Uint8List> organizePages(Uint8List pdfBytes, List<PageOrder> order) async {
+    lastOrder = order;
+    return pdfBytes;
+  }
+
+  @override
+  Future<Uint8List> rotatePages(
+    Uint8List pdfBytes,
+    int angle,
+    String pagesSpec,
+  ) async {
+    lastAngle = angle;
+    lastPagesSpec = pagesSpec;
+    return pdfBytes;
+  }
+
+  @override
+  Future<Uint8List> flipPages(Uint8List pdfBytes, String axis) async {
+    lastAxis = axis;
+    return pdfBytes;
+  }
 }
 
 extension _Let<T> on T {

@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:cross_file/cross_file.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:image_picker/image_picker.dart' hide PickedFile;
@@ -15,54 +14,117 @@ import 'package:url_launcher/url_launcher.dart';
 import 'native_bridge.dart';
 
 class PlatformFiles {
+  static Future<PickedFile?> _materializePlatformFile(PlatformFile f) async {
+    final path = f.path;
+    if (path != null && path.isNotEmpty) {
+      final file = File(path);
+      if (file.existsSync()) {
+        return PickedFile(name: f.name, path: path, size: file.lengthSync());
+      }
+    }
+    final bytes = f.bytes;
+    if (bytes != null && bytes.isNotEmpty) {
+      final tmpDir = Directory(p.join(Directory.systemTemp.path, 'procsc_picked'));
+      if (!tmpDir.existsSync()) tmpDir.createSync(recursive: true);
+      final safeName = f.name.isNotEmpty ? f.name : '${uid()}.bin';
+      final out = File(p.join(tmpDir.path, '${uid()}_$safeName'));
+      await out.writeAsBytes(bytes, flush: true);
+      return PickedFile(name: safeName, path: out.path, size: bytes.length);
+    }
+    return null;
+  }
+
+  static Future<PickedFile?> _materializeXFile(XFile x) async {
+    final path = x.path;
+    final name = x.name.isNotEmpty ? x.name : p.basename(path);
+    if (path.isNotEmpty) {
+      final file = File(path);
+      if (file.existsSync()) {
+        return PickedFile(name: name, path: path, size: file.lengthSync());
+      }
+    }
+    final bytes = await x.readAsBytes();
+    if (bytes.isEmpty) return null;
+    final tmpDir = Directory(p.join(Directory.systemTemp.path, 'procsc_picked'));
+    if (!tmpDir.existsSync()) tmpDir.createSync(recursive: true);
+    final safeName = name.isNotEmpty ? name : '${uid()}.jpg';
+    final out = File(p.join(tmpDir.path, '${uid()}_$safeName'));
+    await out.writeAsBytes(bytes, flush: true);
+    return PickedFile(name: safeName, path: out.path, size: bytes.length);
+  }
+
   static Future<List<PickedFile>> _pickCustom({
     required bool multi,
-    required List<String> allowedExtensions,
+    required FileType type,
+    List<String>? allowedExtensions,
   }) async {
     final List<PlatformFile> files;
     if (multi) {
       files = await FilePicker.pickFiles(
-        type: FileType.custom,
+        type: type,
         allowedExtensions: allowedExtensions,
       );
     } else {
       final one = await FilePicker.pickFile(
-        type: FileType.custom,
+        type: type,
         allowedExtensions: allowedExtensions,
       );
       files = one == null ? const [] : [one];
     }
-    return [
-      for (final f in files)
-        if (f.path != null)
-          PickedFile(
-            name: f.name,
-            path: f.path!,
-            size: File(f.path!).lengthSync(),
-          ),
-    ];
+    final out = <PickedFile>[];
+    for (final f in files) {
+      final item = await _materializePlatformFile(f);
+      if (item != null) out.add(item);
+    }
+    return out;
   }
 
   static Future<List<PickedFile>> pickPdfs({required bool multi}) =>
-      _pickCustom(multi: multi, allowedExtensions: const ['pdf']);
+      _pickCustom(
+        multi: multi,
+        type: FileType.custom,
+        allowedExtensions: const ['pdf'],
+      );
+
+  /// Picks images using the system file browser (works even if Gallery/Photo Picker fails).
+  static Future<List<PickedFile>> pickImageFiles({required bool multi}) async {
+    try {
+      return await _pickCustom(multi: multi, type: FileType.image);
+    } catch (_) {
+      return _pickCustom(
+        multi: multi,
+        type: FileType.custom,
+        allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp', 'bmp'],
+      );
+    }
+  }
 
   static Future<List<PickedFile>> pickImages({required bool multi}) async {
     if (Platform.isAndroid || Platform.isIOS) {
       final picker = ImagePicker();
-      if (multi) {
-        final imgs = await picker.pickMultiImage();
-        return [
-          for (final x in imgs)
-            PickedFile(name: p.basename(x.path), path: x.path, size: File(x.path).lengthSync()),
-        ];
-      } else {
-        final x = await picker.pickImage(source: ImageSource.gallery);
-        if (x == null) return const [];
-        return [PickedFile(name: p.basename(x.path), path: x.path, size: File(x.path).lengthSync())];
+      try {
+        if (multi) {
+          final imgs = await picker.pickMultiImage();
+          final out = <PickedFile>[];
+          for (final x in imgs) {
+            final item = await _materializeXFile(x);
+            if (item != null) out.add(item);
+          }
+          return out;
+        } else {
+          final x = await picker.pickImage(source: ImageSource.gallery);
+          if (x == null) return const [];
+          final item = await _materializeXFile(x);
+          return item == null ? const [] : [item];
+        }
+      } catch (_) {
+        // Fallback to FilePicker if Android Photo Picker / Gallery fails on this ROM.
+        return pickImageFiles(multi: multi);
       }
     }
     return _pickCustom(
       multi: multi,
+      type: FileType.custom,
       allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp', 'bmp'],
     );
   }
@@ -96,8 +158,17 @@ class PlatformFiles {
       await Process.start('open', [path], mode: ProcessStartMode.detached);
       return;
     }
-    final uri = Uri.file(path);
-    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+    if (Platform.isAndroid) {
+      // Android blocks raw file:// URIs with FileUriExposedException; share_plus uses FileProvider.
+      await shareFile(path);
+      return;
+    }
+    try {
+      final uri = Uri.file(path);
+      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+        await shareFile(path);
+      }
+    } catch (_) {
       await shareFile(path);
     }
   }
@@ -172,6 +243,7 @@ class PlatformFiles {
 /// Android/iOS/macOS, or `qpdf` on Linux).
 class PlatformPdfSecurity {
   static Future<Uint8List> encryptPdf(Uint8List pdfBytes, String password) async {
+    if (password.isEmpty) failUser('Enter a password.');
     if (Platform.isLinux || Platform.isMacOS) {
       final tmpDir = await getTemporaryDirectory();
       final inFile = File(p.join(tmpDir.path, 'lock-in-${DateTime.now().microsecondsSinceEpoch}.pdf'))
@@ -231,10 +303,11 @@ class OcrService {
     }
 
     final existingTexts = await extractTexts(pdfBytes);
+    if (existingTexts.isEmpty) failUser('This PDF has no pages.');
     final alreadySearchable = existingTexts.every(
       (t) => t.replaceAll(RegExp(r'\s+'), '').length >= 50,
     );
-    if (alreadySearchable && existingTexts.isNotEmpty) {
+    if (alreadySearchable) {
       failUser(
         'This PDF already has text on every page. Open it in the viewer to select and copy it.',
       );
