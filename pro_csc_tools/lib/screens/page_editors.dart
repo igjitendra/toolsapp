@@ -1380,7 +1380,7 @@ class _RedactEditorState extends State<_RedactEditor> {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: active ? c.accent : c.surface,
-                      borderRadius: BorderRadius.circular(AppRadii.pill),
+                      borderRadius: BorderRadius.circular(999),
                       border: Border.all(
                         color: active || hasMarks ? c.accent : c.lineStrong,
                         width: hasMarks && !active ? 1.3 : 0.8,
@@ -1833,7 +1833,7 @@ class _CropResizeEditorState extends State<_CropResizeEditor> {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: active ? c.accent : c.surface,
-                      borderRadius: BorderRadius.circular(AppRadii.pill),
+                      borderRadius: BorderRadius.circular(999),
                       border: Border.all(
                         color: active || hasCrop ? c.accent : c.lineStrong,
                         width: hasCrop && !active ? 1.3 : 0.8,
@@ -1851,7 +1851,7 @@ class _CropResizeEditorState extends State<_CropResizeEditor> {
         ],
         const SizedBox(height: 8),
         SmoothReveal(
-          show: true,
+          visible: true,
           child: Text(
             _note.isNotEmpty
                 ? _note
@@ -2457,7 +2457,7 @@ class _FillSignEditorState extends State<_FillSignEditor> {
           ],
         ),
         SmoothReveal(
-          show: selectedItem != null,
+          visible: selectedItem != null,
           child: selectedItem == null
               ? const SizedBox.shrink()
               : Container(
@@ -2559,7 +2559,7 @@ class _FillSignEditorState extends State<_FillSignEditor> {
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                               decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(AppRadii.pill),
+                                borderRadius: BorderRadius.circular(999),
                                 border: Border.all(color: c.lineStrong),
                               ),
                               child: Text('+90°', style: AppType.label(c.ink)),
@@ -2641,7 +2641,7 @@ class _FillSignEditorState extends State<_FillSignEditor> {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: active ? c.accent : c.surface,
-                      borderRadius: BorderRadius.circular(AppRadii.pill),
+                      borderRadius: BorderRadius.circular(999),
                       border: Border.all(
                         color: active || hasItems ? c.accent : c.lineStrong,
                         width: hasItems && !active ? 1.3 : 0.8,

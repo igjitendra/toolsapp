@@ -22,15 +22,17 @@ class PlatformFiles {
         return PickedFile(name: f.name, path: path, size: file.lengthSync());
       }
     }
-    final bytes = f.bytes;
-    if (bytes != null && bytes.isNotEmpty) {
-      final tmpDir = Directory(p.join(Directory.systemTemp.path, 'procsc_picked'));
-      if (!tmpDir.existsSync()) tmpDir.createSync(recursive: true);
-      final safeName = f.name.isNotEmpty ? f.name : '${uid()}.bin';
-      final out = File(p.join(tmpDir.path, '${uid()}_$safeName'));
-      await out.writeAsBytes(bytes, flush: true);
-      return PickedFile(name: safeName, path: out.path, size: bytes.length);
-    }
+    try {
+      final bytes = await f.readAsBytes();
+      if (bytes.isNotEmpty) {
+        final tmpDir = Directory(p.join(Directory.systemTemp.path, 'procsc_picked'));
+        if (!tmpDir.existsSync()) tmpDir.createSync(recursive: true);
+        final safeName = f.name.isNotEmpty ? f.name : '${uid()}.bin';
+        final out = File(p.join(tmpDir.path, '${uid()}_$safeName'));
+        await out.writeAsBytes(bytes, flush: true);
+        return PickedFile(name: safeName, path: out.path, size: bytes.length);
+      }
+    } catch (_) {}
     return null;
   }
 
