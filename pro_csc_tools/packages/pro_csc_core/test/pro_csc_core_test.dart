@@ -828,11 +828,11 @@ void main() {
     expect(utf8.decode(diffMd.single.bytes), contains('Identical pages: 2 / 2'));
 
     await expectLater(
-      () => runWorkflow(spy, const [], const [WorkflowStep(id: '1', op: 'compress')]),
+      () => runWorkflow(spy, const [], const [WorkflowStep(id: '1', op: 'compress', opts: {})]),
       throwsA(isA<UserError>()),
     );
     await expectLater(
-      () => runWorkflow(spy, pdf, const [WorkflowStep(id: '1', op: 'merge')]),
+      () => runWorkflow(spy, pdf, const [WorkflowStep(id: '1', op: 'merge', opts: {})]),
       throwsA(isA<UserError>()),
     );
   });
