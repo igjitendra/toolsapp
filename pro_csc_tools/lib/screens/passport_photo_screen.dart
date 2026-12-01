@@ -127,10 +127,10 @@ Future<Uint8List> _isolateEncodeWorkingJpg(
 
 Future<Uint8List> _isolateBuildSheetPdf(
   List<PassportPrintSlot> slots,
-  PassportPaper paper,
+  PrintPaper paper,
   String orientation,
   double gapMm,
-  bool cutMarks,
+  CutMarksStyle cutMarks,
 ) =>
     Isolate.run(
       () => buildPassportSheetPdf(
@@ -144,10 +144,10 @@ Future<Uint8List> _isolateBuildSheetPdf(
 
 Future<List<Uint8List>> _isolateBuildSheetJpegs(
   List<PassportPrintSlot> slots,
-  PassportPaper paper,
+  PrintPaper paper,
   String orientation,
   double gapMm,
-  bool cutMarks,
+  CutMarksStyle cutMarks,
 ) =>
     Isolate.run(
       () => buildPassportSheetJpegs(
