@@ -79,9 +79,10 @@
   2. **Slider/pan lag:** Every slider drag re-decoded full source bytes twice and encoded JPEGs synchronously on the UI thread.
   3. **Limited copies & single-page truncation:** Only `[4, 6, 8, 12, Max]` chips existed; excess copies dropped silently after 1 page.
   4. **Background & border gaps:** Swatches didn't enable BG cleanup; flood mask failed on non-plain rooms/outdoor scenes; border lacked thickness slider & color choices.
+  5. **Release AOT Isolate crash on Android (`Illegal argument in isolate message: object is unsendable ... _AsyncCompleter / WidgetsFlutterBinding`):** Inline `Isolate.run(() { ... })` closures inside `_PassportPhotoScreenState` instance methods captured the enclosing `State` / `BuildContext` scope in release builds, crashing immediately upon loading any photo.
 - **Fixes Applied:**
   1. Added `_materializeXFile`, automatic `FilePicker` fallback, **Browse Device Files** button, scrollable empty state, and `SnackBar` + inline error display.
-  2. Added `PassportWorkingImage` (`preparePassportWorkingImage`), single-flight `Isolate.run` + `RawImage` (`ui.Image`), GPU `ColorFilter.matrix` live sliders, 2-finger pinch-to-zoom, and async `Isolate.run` exports.
+  2. Added `PassportWorkingImage` (`preparePassportWorkingImage`), single-flight top-level Isolate workers (`_isolatePrepareSlots`, `_isolateRenderFromWorking`, `_isolateEncodeWorkingJpg`, `_isolateBuildSheetPdf`, `_isolateBuildSheetJpegs`, `_isolateRenderSinglePassport`) so zero `State`/`WidgetsFlutterBinding` references enter isolates, plus `RawImage` (`ui.Image`), GPU `ColorFilter.matrix` live sliders, 2-finger pinch-to-zoom, and concise single-line `_statusMsg` formatting.
   3. Added `− / +` stepper, tappable custom-number dialog (`1–200`), quick chips, and multi-page `PrintSheetPlan` + `buildPassportSheetPdf` / `buildPassportSheetJpegs`.
   4. Added offline **ML Kit Selfie Segmentation** (`DocVision.segmentPortrait` + `PassportMaskPlane` + `computeAutoFaceCrop` "Auto Fit Face to Oval"), improved feathered flood mask, custom BG palette, and 0.0–2.0 mm Border thickness + color swatches.
 

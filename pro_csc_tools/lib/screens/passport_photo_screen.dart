@@ -76,6 +76,103 @@ class _RenderedRgba {
   const _RenderedRgba(this.rgba, this.width, this.height);
 }
 
+// Top-level Isolate workers: keeping closures out of State instance methods prevents
+// capturing `this` / `BuildContext` / `WidgetsFlutterBinding` in release AOT builds.
+Future<List<_PreparedSlotPayload>> _isolatePrepareSlots(
+  List<(String, Uint8List)> rawFiles,
+  PassportEditOptions baseOpts,
+) =>
+    Isolate.run(() {
+      final out = <_PreparedSlotPayload>[];
+      for (final item in rawFiles) {
+        final working = preparePassportWorkingImage(item.$2, maxEdgePx: 900);
+        final preview = renderPassportPhotoFromWorking(
+          working,
+          baseOpts,
+          targetWidthPx: 400,
+        );
+        out.add(
+          _PreparedSlotPayload(
+            name: item.$1,
+            sourceBytes: item.$2,
+            working: working,
+            previewRgba: imageToRgbaBytes(preview),
+            previewW: preview.width,
+            previewH: preview.height,
+          ),
+        );
+      }
+      return out;
+    });
+
+Future<_RenderedRgba> _isolateRenderFromWorking(
+  PassportWorkingImage working,
+  PassportEditOptions opts,
+  int targetWidthPx,
+) =>
+    Isolate.run(() {
+      final im = renderPassportPhotoFromWorking(
+        working,
+        opts,
+        targetWidthPx: targetWidthPx,
+      );
+      return _RenderedRgba(imageToRgbaBytes(im), im.width, im.height);
+    });
+
+Future<Uint8List> _isolateEncodeWorkingJpg(
+  PassportWorkingImage working,
+  int maxEdgePx,
+) =>
+    Isolate.run(() => encodeWorkingImageJpg(working, maxEdgePx: maxEdgePx));
+
+Future<Uint8List> _isolateBuildSheetPdf(
+  List<PassportPrintSlot> slots,
+  PassportPaper paper,
+  String orientation,
+  double gapMm,
+  bool cutMarks,
+) =>
+    Isolate.run(
+      () => buildPassportSheetPdf(
+        slots: slots,
+        paper: paper,
+        orientation: orientation,
+        gapMm: gapMm,
+        cutMarks: cutMarks,
+      ),
+    );
+
+Future<List<Uint8List>> _isolateBuildSheetJpegs(
+  List<PassportPrintSlot> slots,
+  PassportPaper paper,
+  String orientation,
+  double gapMm,
+  bool cutMarks,
+) =>
+    Isolate.run(
+      () => buildPassportSheetJpegs(
+        slots: slots,
+        paper: paper,
+        orientation: orientation,
+        gapMm: gapMm,
+        cutMarks: cutMarks,
+        dpi: 300,
+      ),
+    );
+
+Future<Uint8List> _isolateRenderSinglePassport(
+  Uint8List sourceBytes,
+  PassportEditOptions opts,
+  int maxKb,
+) =>
+    Isolate.run(() {
+      final rendered = renderPassportPhotoImage(sourceBytes, opts);
+      return encodeSinglePassportJpeg(
+        rendered,
+        maxKb: maxKb == 0 ? null : maxKb,
+      );
+    });
+
 class PassportPhotoScreen extends StatefulWidget {
   final AppState appState;
   final void Function(String path, String name) onOpenViewer;
@@ -242,14 +339,7 @@ class _PassportPhotoScreenState extends State<PassportPhotoScreen> {
       final working = slot.working;
 
       try {
-        final res = await Isolate.run(() {
-          final im = renderPassportPhotoFromWorking(
-            working,
-            optsSnapshot,
-            targetWidthPx: widthPx,
-          );
-          return _RenderedRgba(imageToRgbaBytes(im), im.width, im.height);
-        });
+        final res = await _isolateRenderFromWorking(working, optsSnapshot, widthPx);
         if (!mounted || !_slots.contains(slot)) break;
 
         final imgUi = await _rgbaToUiImage(res.rgba, res.width, res.height);
@@ -275,24 +365,21 @@ class _PassportPhotoScreenState extends State<PassportPhotoScreen> {
     final opts = slot.opts;
     final working = slot.working;
     try {
-      final res = await Isolate.run(() {
-        final orig = renderPassportPhotoFromWorking(
-          working,
-          PassportEditOptions(
-            widthMm: opts.widthMm,
-            heightMm: opts.heightMm,
-            zoom: opts.zoom,
-            panX: opts.panX,
-            panY: opts.panY,
-            straightenDeg: opts.straightenDeg,
-            rotateTurns: opts.rotateTurns,
-            flipH: opts.flipH,
-            borderMm: 0,
-          ),
-          targetWidthPx: 400,
-        );
-        return _RenderedRgba(imageToRgbaBytes(orig), orig.width, orig.height);
-      });
+      final res = await _isolateRenderFromWorking(
+        working,
+        PassportEditOptions(
+          widthMm: opts.widthMm,
+          heightMm: opts.heightMm,
+          zoom: opts.zoom,
+          panX: opts.panX,
+          panY: opts.panY,
+          straightenDeg: opts.straightenDeg,
+          rotateTurns: opts.rotateTurns,
+          flipH: opts.flipH,
+          borderMm: 0,
+        ),
+        400,
+      );
       if (!mounted || !_slots.contains(slot)) return;
       final imgUi = await _rgbaToUiImage(res.rgba, res.width, res.height);
       if (!mounted || !_slots.contains(slot)) {
@@ -400,28 +487,7 @@ class _PassportPhotoScreenState extends State<PassportPhotoScreen> {
         photoDate: 'DOP: $today',
       );
 
-      final prepared = await Isolate.run(() {
-        final out = <_PreparedSlotPayload>[];
-        for (final item in rawFiles) {
-          final working = preparePassportWorkingImage(item.$2, maxEdgePx: 900);
-          final preview = renderPassportPhotoFromWorking(
-            working,
-            baseOpts,
-            targetWidthPx: 400,
-          );
-          out.add(
-            _PreparedSlotPayload(
-              name: item.$1,
-              sourceBytes: item.$2,
-              working: working,
-              previewRgba: imageToRgbaBytes(preview),
-              previewW: preview.width,
-              previewH: preview.height,
-            ),
-          );
-        }
-        return out;
-      });
+      final prepared = await _isolatePrepareSlots(rawFiles, baseOpts);
 
       if (!mounted) return;
       final newSlots = <_PhotoSlot>[];
@@ -467,7 +533,8 @@ class _PassportPhotoScreenState extends State<PassportPhotoScreen> {
       }
     } catch (e) {
       if (mounted) {
-        final msg = 'Could not load photo: $e';
+        final rawErr = e.toString().split('\n').first.trim();
+        final msg = 'Could not load photo: ${rawErr.isEmpty ? e : rawErr}';
         setState(() => _statusMsg = msg);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(msg)),
@@ -485,9 +552,7 @@ class _PassportPhotoScreenState extends State<PassportPhotoScreen> {
     }
     try {
       final working = slot.working;
-      final jpg = await Isolate.run(
-        () => encodeWorkingImageJpg(working, maxEdgePx: 448),
-      );
+      final jpg = await _isolateEncodeWorkingJpg(working, 448);
       final seg = await NativeAndroid.segmentPortrait(jpg);
       if (!mounted || !_slots.contains(slot) || seg == null) return;
 
@@ -693,14 +758,12 @@ class _PassportPhotoScreenState extends State<PassportPhotoScreen> {
       final gapMm = _gapMm;
       final cutMarks = _cutMarks;
 
-      final pdfBytes = await Isolate.run(
-        () => buildPassportSheetPdf(
-          slots: slotList,
-          paper: paper,
-          orientation: orientation,
-          gapMm: gapMm,
-          cutMarks: cutMarks,
-        ),
+      final pdfBytes = await _isolateBuildSheetPdf(
+        slotList,
+        paper,
+        orientation,
+        gapMm,
+        cutMarks,
       );
       if (!mounted) return;
       final base =
@@ -756,15 +819,12 @@ class _PassportPhotoScreenState extends State<PassportPhotoScreen> {
       final gapMm = _gapMm;
       final cutMarks = _cutMarks;
 
-      final jpgPages = await Isolate.run(
-        () => buildPassportSheetJpegs(
-          slots: slotList,
-          paper: paper,
-          orientation: orientation,
-          gapMm: gapMm,
-          cutMarks: cutMarks,
-          dpi: 300,
-        ),
+      final jpgPages = await _isolateBuildSheetJpegs(
+        slotList,
+        paper,
+        orientation,
+        gapMm,
+        cutMarks,
       );
       if (!mounted) return;
 
@@ -825,13 +885,7 @@ class _PassportPhotoScreenState extends State<PassportPhotoScreen> {
     try {
       final srcBytes = slot.sourceBytes;
       final opts = slot.opts;
-      final jpg = await Isolate.run(() {
-        final rendered = renderPassportPhotoImage(srcBytes, opts);
-        return encodeSinglePassportJpeg(
-          rendered,
-          maxKb: maxKb == 0 ? null : maxKb,
-        );
-      });
+      final jpg = await _isolateRenderSinglePassport(srcBytes, opts, maxKb);
       if (!mounted) return;
       final saved = widget.appState.storage.saveBytes(
         'Passport-Form-${maxKb == 0 ? 'HQ' : '${maxKb}KB'}',
