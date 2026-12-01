@@ -94,6 +94,19 @@ class BgBrushStroke {
   });
 }
 
+/// Foreground alpha plane (0 = background, 255 = person) in EXIF-baked source coordinates.
+class PassportMaskPlane {
+  final int width;
+  final int height;
+  final Uint8List alphaBytes;
+
+  const PassportMaskPlane({
+    required this.width,
+    required this.height,
+    required this.alphaBytes,
+  });
+}
+
 class PassportEditOptions {
   final double widthMm;
   final double heightMm;
@@ -105,6 +118,8 @@ class PassportEditOptions {
   final bool flipH;
 
   final String? bgColorHex; // null keeps original background
+  final bool aiBgClean; // AI person segmentation mask (when aiMask is provided)
+  final PassportMaskPlane? aiMask;
   final bool autoBgClean; // border color-key removal before manual strokes
   final double bgTolerance; // 0.05..0.55
   final List<BgBrushStroke> bgStrokes;
@@ -135,6 +150,8 @@ class PassportEditOptions {
     this.rotateTurns = 0,
     this.flipH = false,
     this.bgColorHex,
+    this.aiBgClean = false,
+    this.aiMask,
     this.autoBgClean = false,
     this.bgTolerance = 0.22,
     this.bgStrokes = const [],
@@ -164,6 +181,9 @@ class PassportEditOptions {
     bool? flipH,
     String? bgColorHex,
     bool clearBgColor = false,
+    bool? aiBgClean,
+    PassportMaskPlane? aiMask,
+    bool clearAiMask = false,
     bool? autoBgClean,
     double? bgTolerance,
     List<BgBrushStroke>? bgStrokes,
@@ -191,6 +211,8 @@ class PassportEditOptions {
         rotateTurns: rotateTurns ?? this.rotateTurns,
         flipH: flipH ?? this.flipH,
         bgColorHex: clearBgColor ? null : (bgColorHex ?? this.bgColorHex),
+        aiBgClean: aiBgClean ?? this.aiBgClean,
+        aiMask: clearAiMask ? null : (aiMask ?? this.aiMask),
         autoBgClean: autoBgClean ?? this.autoBgClean,
         bgTolerance: bgTolerance ?? this.bgTolerance,
         bgStrokes: bgStrokes ?? this.bgStrokes,
@@ -288,6 +310,90 @@ img.Image _workingToImage(PassportWorkingImage working) {
   return im;
 }
 
+/// Encodes an EXIF-oriented [PassportWorkingImage] to JPEG (max [maxEdgePx]) for
+/// native Android ML Kit portrait segmentation without EXIF orientation mismatch.
+Uint8List encodeWorkingImageJpg(
+  PassportWorkingImage working, {
+  int maxEdgePx = 448,
+}) {
+  var im = _workingToImage(working);
+  final maxDim = math.max(im.width, im.height);
+  if (maxDim > maxEdgePx) {
+    im = im.width >= im.height
+        ? img.copyResize(im, width: maxEdgePx, interpolation: img.Interpolation.linear)
+        : img.copyResize(im, height: maxEdgePx, interpolation: img.Interpolation.linear);
+  }
+  return Uint8List.fromList(img.encodeJpg(im, quality: 90));
+}
+
+/// Computes ideal `(zoom, panX, panY)` to frame a detected person box
+/// (`[minX, minY, maxX, maxY]` in normalized 0..1 EXIF-baked source coords)
+/// inside a passport frame of [widthMm] x [heightMm].
+({double zoom, double panX, double panY}) computeAutoFaceCrop({
+  required List<double> personBox,
+  required int sourceWidth,
+  required int sourceHeight,
+  required double widthMm,
+  required double heightMm,
+  int rotateTurns = 0,
+  bool flipH = false,
+}) {
+  if (personBox.length < 4 || sourceWidth <= 0 || sourceHeight <= 0) {
+    return (zoom: 1.0, panX: 0.0, panY: 0.0);
+  }
+
+  // Transform normalized personBox according to rotateTurns & flipH so framing works after rotation/flip.
+  var x0 = personBox[0].clamp(0.0, 1.0);
+  var y0 = personBox[1].clamp(0.0, 1.0);
+  var x1 = personBox[2].clamp(0.0, 1.0);
+  var y1 = personBox[3].clamp(0.0, 1.0);
+
+  final turns = ((rotateTurns % 4) + 4) % 4;
+  for (var t = 0; t < turns; t++) {
+    // 90° clockwise: (x, y) -> (1 - y, x)
+    final nx0 = 1.0 - y1;
+    final ny0 = x0;
+    final nx1 = 1.0 - y0;
+    final ny1 = x1;
+    x0 = nx0;
+    y0 = ny0;
+    x1 = nx1;
+    y1 = ny1;
+  }
+  if (flipH) {
+    final nx0 = 1.0 - x1;
+    final nx1 = 1.0 - x0;
+    x0 = nx0;
+    x1 = nx1;
+  }
+
+  final rotW = (turns % 2 == 1 ? sourceHeight : sourceWidth).toDouble();
+  final rotH = (turns % 2 == 1 ? sourceWidth : sourceHeight).toDouble();
+  final targetAspect = widthMm.clamp(10.0, 150.0) / heightMm.clamp(10.0, 180.0);
+  final srcAspect = rotW / math.max(1.0, rotH);
+
+  final baseCropH = srcAspect > targetAspect ? rotH : (rotW / targetAspect);
+
+  final boxW = math.max(0.08, x1 - x0);
+  final boxH = math.max(0.08, y1 - y0);
+  // For half/full-body photos, limit vertical framing span using shoulder width.
+  final headTorsoSpan = math.min(boxH, boxW * 1.48);
+  final desiredCropH = (headTorsoSpan * 1.32).clamp(0.26, 1.0);
+  final desiredZoom = (baseCropH / (desiredCropH * rotH)).clamp(1.0, 3.6);
+
+  final cropH = baseCropH / desiredZoom;
+  final cropW = cropH * targetAspect;
+  final maxPanX = math.max(0.0, (rotW - cropW) / 2);
+  final maxPanY = math.max(0.0, (rotH - cropH) / 2);
+
+  final pcx = (x0 + x1) / 2;
+  final pcy = (y0 + 0.37 * headTorsoSpan).clamp(0.0, 1.0);
+  final panX = maxPanX > 0.5 ? ((rotW / 2 - pcx * rotW) / maxPanX).clamp(-1.0, 1.0) : 0.0;
+  final panY = maxPanY > 0.5 ? ((rotH / 2 - pcy * rotH) / maxPanY).clamp(-1.0, 1.0) : 0.0;
+
+  return (zoom: desiredZoom, panX: panX, panY: panY);
+}
+
 /// Crops, straightens, applies manual/auto background replacement & brush mask,
 /// color/light enhancements, Name+DOP strip, and border from raw encoded image bytes.
 img.Image renderPassportPhotoImage(
@@ -372,10 +478,33 @@ img.Image _renderPassportFromBaked(
   );
 
   // Build foreground alpha mask (255 = foreground photo, 0 = replaced background).
-  if (opts.bgColorHex != null || opts.autoBgClean || opts.bgStrokes.isNotEmpty) {
+  if (opts.bgColorHex != null ||
+      opts.aiBgClean ||
+      opts.autoBgClean ||
+      opts.bgStrokes.isNotEmpty) {
     final mask = Uint8List(outW * outH)..fillRange(0, outW * outH, 255);
+    if (opts.aiBgClean && opts.aiMask != null) {
+      _applyAiPortraitMask(
+        mask: mask,
+        ai: opts.aiMask!,
+        turns: turns,
+        flipH: opts.flipH,
+        straightenDeg: opts.straightenDeg,
+        normX0: x0 / math.max(1, src.width),
+        normY0: y0 / math.max(1, src.height),
+        normW: cw / math.max(1, src.width),
+        normH: ch / math.max(1, src.height),
+        outW: outW,
+        outH: outH,
+        tolerance: opts.bgTolerance,
+      );
+    }
     if (opts.autoBgClean) {
-      _applyBorderFloodMask(out, mask, opts.bgTolerance);
+      final floodMask = Uint8List(outW * outH)..fillRange(0, outW * outH, 255);
+      _applyBorderFloodMask(out, floodMask, opts.bgTolerance);
+      for (var i = 0; i < mask.length; i++) {
+        if (floodMask[i] < mask[i]) mask[i] = floodMask[i];
+      }
     }
     for (final st in opts.bgStrokes) {
       _paintMaskStroke(mask, outW, outH, st);
@@ -392,9 +521,9 @@ img.Image _renderPassportFromBaked(
           p.b = bb;
         } else {
           final a = m / 255.0;
-          p.r = (p.r * a + br * (1 - a)).round().clamp(0, 255);
-          p.g = (p.g * a + bg * (1 - a)).round().clamp(0, 255);
-          p.b = (p.b * a + bb * (1 - a)).round().clamp(0, 255);
+          p.r = (p.r * a + br * (1 - a)).round().clamp(0, 255).toInt();
+          p.g = (p.g * a + bg * (1 - a)).round().clamp(0, 255).toInt();
+          p.b = (p.b * a + bb * (1 - a)).round().clamp(0, 255).toInt();
         }
       }
     }
@@ -517,6 +646,73 @@ void _drawCenteredText(
   }
   final x = math.max(4, (target.width - width) ~/ 2);
   img.drawString(target, text, font: font, x: x, y: y, color: color);
+}
+
+void _applyAiPortraitMask({
+  required Uint8List mask,
+  required PassportMaskPlane ai,
+  required int turns,
+  required bool flipH,
+  required double straightenDeg,
+  required double normX0,
+  required double normY0,
+  required double normW,
+  required double normH,
+  required int outW,
+  required int outH,
+  required double tolerance,
+}) {
+  if (ai.width <= 0 || ai.height <= 0 || ai.alphaBytes.length < ai.width * ai.height) {
+    return;
+  }
+  var mIm = img.Image(width: ai.width, height: ai.height);
+  var k = 0;
+  final raw = ai.alphaBytes;
+  for (final p in mIm) {
+    final v = raw[k++];
+    p.r = v;
+    p.g = v;
+    p.b = v;
+  }
+
+  if (turns != 0) mIm = img.copyRotate(mIm, angle: turns * 90);
+  if (flipH) mIm = img.flipHorizontal(mIm);
+  if (straightenDeg.abs() > 0.05) {
+    mIm = img.copyRotate(mIm, angle: straightenDeg);
+  }
+
+  final mx0 = (normX0 * mIm.width).round().clamp(0, math.max(0, mIm.width - 1)).toInt();
+  final my0 = (normY0 * mIm.height).round().clamp(0, math.max(0, mIm.height - 1)).toInt();
+  final mcw = (normW * mIm.width).round().clamp(1, math.max(1, mIm.width - mx0)).toInt();
+  final mch = (normH * mIm.height).round().clamp(1, math.max(1, mIm.height - my0)).toInt();
+
+  final cropped = img.copyCrop(mIm, x: mx0, y: my0, width: mcw, height: mch);
+  final resized = img.copyResize(
+    cropped,
+    width: outW,
+    height: outH,
+    interpolation: img.Interpolation.linear,
+  );
+
+  // Map tolerance (0.06..0.55) to soft cutout threshold window so user can
+  // tighten halo or keep softer hair edges.
+  final tol = tolerance.clamp(0.05, 0.65);
+  final low = (0.36 - tol * 0.45).clamp(0.05, 0.36);
+  final high = (low + 0.34).clamp(low + 0.1, 0.92);
+  final span = high - low;
+
+  var idx = 0;
+  for (final p in resized) {
+    final f = p.r / 255.0;
+    if (f <= low) {
+      mask[idx] = 0;
+    } else if (f >= high) {
+      mask[idx] = 255;
+    } else {
+      mask[idx] = (((f - low) / span) * 255.0).round().clamp(0, 255).toInt();
+    }
+    idx++;
+  }
 }
 
 void _applyBorderFloodMask(img.Image im, Uint8List mask, double tolerance) {

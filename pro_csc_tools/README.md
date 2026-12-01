@@ -9,11 +9,14 @@ pro_csc_tools/
 ├── packages/pro_csc_core/   # Pure Dart core: 32-tool catalog, PDF geometry, workflow engine,
 │                            # DOCX/ZIP/QR/Image-to-PDF generators, storage, 3-way Drive sync, unit tests
 ├── lib/
-│   ├── app/                 # Theme (Tangerine / Black Cherry / Cool Blue), MDI icons, UI kit, AppState
-│   ├── engine/              # PdfrxBackend (PDFium across Android/iOS/macOS/Linux) & platform bridges
+│   ├── app/                 # Dark Red palette (Crimson / Deep Wine / Blush Rose), MDI icons, UI kit, AppState
+│   ├── engine/              # NativeAndroid bridge (PDFBox/OpenCV/MLKit/ZXing), PdfrxBackend, & platform services
 │   └── screens/             # Home, All Tools, Passport Studio, Tool runner, Page editors, Scanner, Review, Files, Viewer, Settings
+├── android_native/          # Tracked Kotlin native engine & R8 ProGuard rules injected by CI
 └── assets/                  # Poppins, Caveat, Material Design Icons fonts + DocAligner ONNX model
 ```
+
+> Full documentation, AI agent governance rules, 108-tool CSC roadmap, SQLite schema, and release guides live in [`../docs/README.md`](../docs/README.md) and [`../AGENTS.md`](../AGENTS.md).
 
 ## 32 Tools Included
 

@@ -18,7 +18,7 @@ class MainActivity : FlutterActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    PDFBoxResourceLoader.init(applicationContext)
+    runCatching { PDFBoxResourceLoader.init(applicationContext) }
   }
 
   override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -265,6 +265,7 @@ class MainActivity : FlutterActivity() {
       // OpenCV + DocAligner LC100 Scanner operations
       "detectScanFile" -> DocVision.detectFile(ctx, call.argument<String>("path")!!)
       "detectAutoCropFile" -> DocVision.autoCropFile(ctx, call.argument<String>("path")!!)
+      "segmentPortraitFile" -> DocVision.segmentPortrait(call.argument<String>("path")!!)
       "detectLiveYuv" -> DocVision.detectLiveYuv(
         ctx,
         call.argument<ByteArray>("y")!!,

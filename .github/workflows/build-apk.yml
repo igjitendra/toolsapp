@@ -74,6 +74,7 @@ jobs:
               implementation("org.opencv:opencv:4.12.0")
               implementation("com.tom-roush:pdfbox-android:2.0.27.0")
               implementation("com.google.mlkit:text-recognition:16.0.1")
+              implementation("com.google.mlkit:segmentation-selfie:16.0.0-beta6")
               implementation("com.google.zxing:core:3.5.3")
               implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
           }
@@ -83,6 +84,7 @@ jobs:
               implementation 'org.opencv:opencv:4.12.0'
               implementation 'com.tom-roush:pdfbox-android:2.0.27.0'
               implementation 'com.google.mlkit:text-recognition:16.0.1'
+              implementation 'com.google.mlkit:segmentation-selfie:16.0.0-beta6'
               implementation 'com.google.zxing:core:3.5.3'
               implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
           }
@@ -104,7 +106,7 @@ jobs:
                               1,
                           )
                       if "proguard-rules.pro" not in g and "signingConfig" in g:
-                          minify = "\n            isMinifyEnabled = true" if "isMinifyEnabled" not in g else ""
+                          minify = "\n            isMinifyEnabled = false\n            isShrinkResources = false" if "isMinifyEnabled" not in g else ""
                           g = re.sub(
                               r'(release\s*\{)',
                               rf'\1{minify}\n            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")',
@@ -123,7 +125,7 @@ jobs:
                       if "proguard-rules.pro" not in g:
                           g = re.sub(
                               r'(release\s*\{)',
-                              r"\1\n            minifyEnabled true\n            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'",
+                              r"\1\n            minifyEnabled false\n            shrinkResources false\n            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'",
                               g,
                               count=1,
                           )

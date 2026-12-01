@@ -1,8 +1,16 @@
+-keep class com.procsctools.toolsapp.** { *; }
+-keep class io.flutter.** { *; }
+-keep class dev.flutter.** { *; }
+-keep class jp.espresso3389.** { *; }
 -keep class org.opencv.** { *; }
 -keep class com.tom_roush.** { *; }
+-keep class com.google.zxing.** { *; }
 -dontwarn com.gemalto.jp2.**
 -dontwarn com.tom_roush.**
+-dontwarn org.bouncycastle.**
 -keep class com.google.mlkit.vision.text.** { *; }
+-keep class com.google.mlkit.vision.segmentation.** { *; }
 -keep class com.google.mlkit.vision.common.** { *; }
 -keep class com.google.android.gms.internal.mlkit_vision_text** { *; }
+-keep class com.google.android.gms.internal.mlkit_vision_segmentation** { *; }
 -keep class com.google.android.gms.internal.mlkit_vision_common.** { *; }

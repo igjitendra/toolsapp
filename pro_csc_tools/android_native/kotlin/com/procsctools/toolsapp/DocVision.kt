@@ -5,6 +5,10 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.ExifInterface
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.segmentation.Segmentation
+import com.google.mlkit.vision.segmentation.selfie.SelfieSegmenterOptions
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
@@ -24,6 +28,7 @@ import org.opencv.imgcodecs.Imgcodecs
 import org.opencv.imgproc.Imgproc
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
@@ -401,6 +406,97 @@ object DocVision {
   private val lightTextCurve: Mat by lazy {
     Mat(1, 256, CvType.CV_8U).apply {
       put(0, 0, ByteArray(256) { i -> (if (i >= 232) 255.0 else 255.0 * (i / 232.0).pow(2.6)).roundToInt().toByte() })
+    }
+  }
+
+  /**
+   * Offline ML Kit Selfie Segmentation for passport photos (removes any complex
+   * background and returns a smoothed 0..255 alpha mask plus normalized person bounds).
+   */
+  fun segmentPortrait(path: String): Map<String, Any?>? {
+    val raw = BitmapFactory.decodeFile(path) ?: return null
+    val scale = 448.0 / max(raw.width, raw.height)
+    val bmp = if (scale < 1.0) {
+      Bitmap.createScaledBitmap(
+        raw,
+        (raw.width * scale).roundToInt().coerceAtLeast(1),
+        (raw.height * scale).roundToInt().coerceAtLeast(1),
+        true,
+      )
+    } else {
+      raw
+    }
+
+    val options = SelfieSegmenterOptions.Builder()
+      .setDetectorMode(SelfieSegmenterOptions.SINGLE_IMAGE_MODE)
+      .build()
+    val segmenter = Segmentation.getClient(options)
+    try {
+      val segMask = Tasks.await(
+        segmenter.process(InputImage.fromBitmap(bmp, 0)),
+        30,
+        TimeUnit.SECONDS,
+      )
+      val mw = segMask.width
+      val mh = segMask.height
+      val buf = segMask.buffer
+      buf.rewind()
+
+      val rawBytes = ByteArray(mw * mh)
+      var minX = mw
+      var minY = mh
+      var maxX = -1
+      var maxY = -1
+      var fgCount = 0
+
+      for (y in 0 until mh) {
+        val rowOff = y * mw
+        for (x in 0 until mw) {
+          val conf = buf.float.coerceIn(0f, 1f)
+          rawBytes[rowOff + x] = (conf * 255f).roundToInt().coerceIn(0, 255).toByte()
+          if (conf >= 0.55f) {
+            fgCount++
+            if (x < minX) minX = x
+            if (x > maxX) maxX = x
+            if (y < minY) minY = y
+            if (y > maxY) maxY = y
+          }
+        }
+      }
+
+      val outBytes = if (ready()) {
+        val mat = Mat(mh, mw, CvType.CV_8UC1)
+        mat.put(0, 0, rawBytes)
+        Imgproc.GaussianBlur(mat, mat, Size(3.0, 3.0), 0.0)
+        val smoothed = ByteArray(mw * mh)
+        mat.get(0, 0, smoothed)
+        mat.release()
+        smoothed
+      } else {
+        rawBytes
+      }
+
+      val box = if (fgCount > (mw * mh) / 40 && maxX > minX && maxY > minY) {
+        listOf(
+          minX.toDouble() / mw,
+          minY.toDouble() / mh,
+          (maxX + 1).toDouble() / mw,
+          (maxY + 1).toDouble() / mh,
+        )
+      } else {
+        null
+      }
+
+      return mapOf(
+        "width" to mw,
+        "height" to mh,
+        "maskBytes" to outBytes,
+        "box" to box,
+      )
+    } finally {
+      segmenter.close()
+      if (bmp !== raw) bmp.recycle()
+      raw.recycle()
     }
   }
 }

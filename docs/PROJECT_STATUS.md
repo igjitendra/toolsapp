@@ -1,0 +1,34 @@
+# Project Status (`docs/PROJECT_STATUS.md`)
+
+**Last Updated:** `2026-12-01`  
+**Active Version:** `3.0.0+1` (`pro_csc_tools/pubspec.yaml`)  
+**Target Remote Branch:** `igjitendra/toolsapp` (`main`, commit `ece2184`)
+
+---
+
+## 1. Live Build & CI Verification Summary
+
+| Check | Scope | Command / Pipeline | Latest Result | Evidence |
+|---|---|---|---|---|
+| Pure-Dart Core Analyze & Unit Tests | `pro_csc_tools/packages/pro_csc_core/` (`backend`, `pure_ops`, `passport_ops`, `geometry`, `storage`, `drive_sync`) | `dart pub get && dart analyze && dart test --reporter expanded` | **PASSED (`success`)** | CI Run [`46382194413`](https://github.com/igjitendra/toolsapp/actions/runs/46382194413), Step 5 (`ece2184`) |
+| Flutter Static Analysis | `pro_csc_tools/lib/` | `flutter analyze --no-fatal-infos` | **PASSED (`success`)** | CI Run `46382194413`, Step 9 |
+| Android Release APK (R8 Minified) | Native Kotlin (`PDFBox`, `OpenCV`, `DocAligner`, `ML Kit`, `ZXing`, `CameraX`) + Flutter Release | `flutter build apk --release` | **PASSED (`success`)** | Job `141723715009`, Artifact `ProCscTools-APK` (`15359252094`, `108,432,746` bytes) |
+| Physical Device Runtime QA | Real Android hardware end-to-end tool tests | Manual / Connected Device | **PENDING** | Build ready in CI artifact; needs phone install verification (`ISS-001`) |
+| Local Static Guard (Termux) | Brace balance & `Mdi.*` icon font parity across `pro_csc_tools/lib/` | Python brace check + `icons.dart` lookup | **PASSED** | Zero mismatches across all Dart files |
+
+---
+
+## 2. Module Implementation Status
+
+| Module | Live (`v3.0.0`) | Next Target (`v3.1+`) | Notes |
+|---|---|---|---|
+| **32-Tool PDF / Image / Workflow Core** | **Complete** | Add 76 CSC tools (`FEATURES.md`) | Tested via `pro_csc_core_test.dart` |
+| **Native Android Engine (`MainActivity.kt`)** | **Complete** | Add `NotoSansDevanagari` PDF support | Path-based IPC + R8 keep rules active |
+| **Scanner & Review Editors** | **Complete** | Batch auto-scan folder preset | Live YUV quad, Crop Loupe, Cleanup, Markup, Reorder, Apply-all |
+| **Passport Photo Print Studio** | **Complete** | Add PVC Card CR-80 Studio (`v3.3`) | `PassportWorkingImage`, manual brush, multi-page sheet PDF/JPG |
+| **Dark Red Visual Theme & Icons** | **Complete** | Localization switcher | Light & Dark Dark-Red palette (`#B91C1C`/`#DC2626`), zero orange tokens |
+| **Google Drive 2-Way File Sync** | **Complete** | Sync encrypted SQLite DB snapshots | Uses `DriveSyncManager` + `drive.file` scope |
+| **SQLite CSC Business Engine** | **Planned (`v3.1.0`)** | 10-table `pro_csc.db` (`WAL`) | Schema finalized in `DATABASE_SCHEMA.md` |
+| **CSC Work Orders, Khata & Billing** | **Planned (`v3.1–v3.2`)** | Counter Desk + Thermal/A4 Receipts | Integer paise arithmetic (`SPEC_CSC_WORK_AND_KHATA.md`) |
+| **Localization (`EN / HI / Hinglish`)** | **Planned (`v3.1–v4.0`)** | Zero hardcoded strings | Specs in `LOCALIZATION_I18N.md` |
+| **App PIN / Biometric Lock & `.cscbak`** | **Planned (`v3.2.0`)** | `local_auth` + AES-256-GCM vault | Specs in `SECURITY.md` & `BACKUP_RESTORE.md` |

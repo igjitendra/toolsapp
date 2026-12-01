@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
@@ -37,6 +36,20 @@ class NativePhotoDetect {
     required this.width,
     required this.height,
     this.corners,
+  });
+}
+
+class NativePortraitSegment {
+  final int width;
+  final int height;
+  final Uint8List alphaBytes;
+  final List<double>? personBox; // [minX, minY, maxX, maxY] normalized 0..1
+
+  const NativePortraitSegment({
+    required this.width,
+    required this.height,
+    required this.alphaBytes,
+    this.personBox,
   });
 }
 
@@ -278,6 +291,31 @@ class NativeAndroid {
     try {
       final raw = await _invoke<List<Object?>>('detectAutoCropFile', {'path': f.path});
       return raw?.map((e) => (e as num).toDouble()).toList();
+    } finally {
+      if (f.existsSync()) f.deleteSync();
+    }
+  }
+
+  static Future<NativePortraitSegment?> segmentPortrait(Uint8List bakedJpgBytes) async {
+    if (!available) return null;
+    final f = await _writeTemp(bakedJpgBytes, 'jpg');
+    try {
+      final res = await _invoke<Map<Object?, Object?>>('segmentPortraitFile', {'path': f.path});
+      if (res == null) return null;
+      final m = res.cast<String, Object?>();
+      final w = (m['width'] as num?)?.toInt();
+      final h = (m['height'] as num?)?.toInt();
+      final mask = m['maskBytes'] as Uint8List?;
+      if (w == null || h == null || mask == null || mask.length < w * h) {
+        return null;
+      }
+      final rawBox = m['box'] as List?;
+      return NativePortraitSegment(
+        width: w,
+        height: h,
+        alphaBytes: mask,
+        personBox: rawBox?.map((e) => (e as num).toDouble()).toList(),
+      );
     } finally {
       if (f.existsSync()) f.deleteSync();
     }

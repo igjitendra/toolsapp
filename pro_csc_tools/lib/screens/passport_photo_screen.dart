@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -15,6 +14,7 @@ import '../app/icons.dart';
 import '../app/kit.dart';
 import '../app/state.dart';
 import '../app/theme.dart';
+import '../engine/native_bridge.dart';
 import '../engine/platform_services.dart';
 
 class _PhotoSlot {
@@ -23,6 +23,8 @@ class _PhotoSlot {
   final PassportWorkingImage working;
   PassportEditOptions opts;
   PassportEditOptions? renderedOpts;
+  List<double>? personBox;
+  bool aiSegmenting = false;
   int copies; // 0 = Max remaining, -1 = Skip, >0 = exact count
   ui.Image? previewImage;
   ui.Image? originalCropImage;
@@ -36,6 +38,7 @@ class _PhotoSlot {
     required this.sourceBytes,
     required this.working,
     required this.opts,
+    this.personBox,
     this.copies = 0,
   });
 
@@ -436,10 +439,109 @@ class _PassportPhotoScreenState extends State<PassportPhotoScreen> {
         _syncControllers(_slots[_activeSlot]);
         if (_stage == 0) _stage = 1;
       });
+
+      if (NativeAndroid.available) {
+        for (final s in newSlots) {
+          unawaited(_runAiSegmentation(s));
+        }
+      }
     } catch (e) {
       if (mounted) setState(() => _statusMsg = e.toString());
     } finally {
       if (mounted) setState(() => _loadingPhotos = false);
+    }
+  }
+
+  Future<void> _runAiSegmentation(_PhotoSlot slot) async {
+    if (!NativeAndroid.available || slot.aiSegmenting) return;
+    if (mounted && _slots.contains(slot)) {
+      setState(() => slot.aiSegmenting = true);
+    }
+    try {
+      final working = slot.working;
+      final jpg = await Isolate.run(
+        () => encodeWorkingImageJpg(working, maxEdgePx: 448),
+      );
+      final seg = await NativeAndroid.segmentPortrait(jpg);
+      if (!mounted || !_slots.contains(slot) || seg == null) return;
+
+      final maskPlane = PassportMaskPlane(
+        width: seg.width,
+        height: seg.height,
+        alphaBytes: seg.alphaBytes,
+      );
+      slot.personBox = seg.personBox;
+      slot.opts = slot.opts.copyWith(
+        aiMask: maskPlane,
+        aiBgClean: slot.opts.bgColorHex != null ? true : slot.opts.aiBgClean,
+      );
+      setState(() {});
+      if (slot.opts.aiBgClean) {
+        _scheduleSlotRender(slot, targetWidthPx: 400);
+      }
+    } catch (_) {
+    } finally {
+      if (mounted && _slots.contains(slot)) {
+        setState(() => slot.aiSegmenting = false);
+      }
+    }
+  }
+
+  void _autoFitFace() {
+    final slot = _current;
+    final box = slot?.personBox;
+    if (slot == null || box == null) return;
+    final fit = computeAutoFaceCrop(
+      personBox: box,
+      sourceWidth: slot.working.width,
+      sourceHeight: slot.working.height,
+      widthMm: slot.opts.widthMm,
+      heightMm: slot.opts.heightMm,
+      rotateTurns: slot.opts.rotateTurns,
+      flipH: slot.opts.flipH,
+    );
+    _updateOpts(
+      (cur) => cur.copyWith(
+        zoom: fit.zoom,
+        panX: fit.panX,
+        panY: fit.panY,
+      ),
+    );
+  }
+
+  Future<void> _showAddPersonMenu() async {
+    if (!(Platform.isAndroid || Platform.isIOS)) {
+      await _pickPhotos(camera: false);
+      return;
+    }
+    final c = PaletteScope.of(context);
+    final src = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        backgroundColor: c.surface,
+        title: Text('Add Person Photo', style: AppType.bold(c.ink)),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.of(ctx).pop('gallery'),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Text('Choose from Gallery', style: AppType.item(c.ink)),
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.of(ctx).pop('camera'),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Text('Take Photo with Camera', style: AppType.item(c.ink)),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (src == 'gallery') {
+      await _pickPhotos(camera: false);
+    } else if (src == 'camera') {
+      await _pickPhotos(camera: true);
     }
   }
 
@@ -451,6 +553,7 @@ class _PassportPhotoScreenState extends State<PassportPhotoScreen> {
       sourceBytes: src.sourceBytes,
       working: src.working,
       opts: copyOpts,
+      personBox: src.personBox,
       copies: src.copies == 0 ? 4 : src.copies,
     );
     setState(() {
@@ -479,11 +582,13 @@ class _PassportPhotoScreenState extends State<PassportPhotoScreen> {
       (o) => src.bgColorHex == null
           ? o.copyWith(
               clearBgColor: true,
+              aiBgClean: src.aiBgClean,
               autoBgClean: src.autoBgClean,
               bgTolerance: src.bgTolerance,
             )
           : o.copyWith(
               bgColorHex: src.bgColorHex,
+              aiBgClean: src.aiBgClean,
               autoBgClean: src.autoBgClean,
               bgTolerance: src.bgTolerance,
             ),
@@ -810,12 +915,15 @@ class _PassportPhotoScreenState extends State<PassportPhotoScreen> {
     );
     if (picked != null && mounted) {
       _updateOpts(
-        (cur) => cur.copyWith(
-          bgColorHex: picked,
-          autoBgClean: cur.bgColorHex == null && cur.bgStrokes.isEmpty
-              ? true
-              : cur.autoBgClean,
-        ),
+        (cur) {
+          final hasAi = cur.aiMask != null;
+          final needEnable = !cur.aiBgClean && !cur.autoBgClean && cur.bgStrokes.isEmpty;
+          return cur.copyWith(
+            bgColorHex: picked,
+            aiBgClean: needEnable && hasAi ? true : cur.aiBgClean,
+            autoBgClean: needEnable && !hasAi ? true : cur.autoBgClean,
+          );
+        },
       );
     }
   }
@@ -917,7 +1025,7 @@ class _PassportPhotoScreenState extends State<PassportPhotoScreen> {
                     ),
                   if (_slots.isNotEmpty)
                     TapBounce(
-                      onTap: () => _pickPhotos(),
+                      onTap: _showAddPersonMenu,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
@@ -1029,7 +1137,7 @@ class _PassportPhotoScreenState extends State<PassportPhotoScreen> {
         itemBuilder: (_, i) {
           if (i == _slots.length) {
             return TapBounce(
-              onTap: () => _pickPhotos(),
+              onTap: _showAddPersonMenu,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 decoration: BoxDecoration(
@@ -1484,6 +1592,19 @@ class _PassportPhotoScreenState extends State<PassportPhotoScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
+                    tooltip: 'Crop & BG',
+                    icon: MdiIcon(
+                      Mdi.crop,
+                      size: 18,
+                      color: c.ink,
+                    ),
+                    onPressed: () => setState(() {
+                      _activeSlot = i;
+                      _syncControllers(_slots[i]);
+                      _stage = 1;
+                    }),
+                  ),
+                  IconButton(
                     tooltip: 'Duplicate person',
                     icon: MdiIcon(
                       Mdi.plusBoxMultipleOutline,
@@ -1686,6 +1807,16 @@ class _PassportPhotoScreenState extends State<PassportPhotoScreen> {
             ),
           ],
         ),
+        if (slot.personBox != null) ...[
+          const SizedBox(height: 10),
+          AppBtn(
+            'Auto Fit Face to Oval',
+            icon: Mdi.autoFix,
+            kind: BtnKind.secondary,
+            height: 42,
+            onTap: _autoFitFace,
+          ),
+        ],
       ] else ...[
         Row(
           children: [
@@ -1708,15 +1839,25 @@ class _PassportPhotoScreenState extends State<PassportPhotoScreen> {
                 TapBounce(
                   scaleTo: 0.9,
                   onTap: () => _updateOpts(
-                    (cur) => sw.$1 == null
-                        ? cur.copyWith(clearBgColor: true, autoBgClean: false)
-                        : cur.copyWith(
-                            bgColorHex: sw.$1,
-                            autoBgClean: cur.bgColorHex == null &&
-                                    cur.bgStrokes.isEmpty
-                                ? true
-                                : cur.autoBgClean,
-                          ),
+                    (cur) {
+                      if (sw.$1 == null) {
+                        return cur.copyWith(
+                          clearBgColor: true,
+                          aiBgClean: false,
+                          autoBgClean: false,
+                        );
+                      }
+                      final hasAi = cur.aiMask != null;
+                      final needEnable = !cur.aiBgClean &&
+                          !cur.autoBgClean &&
+                          cur.bgStrokes.isEmpty;
+                      return cur.copyWith(
+                        bgColorHex: sw.$1,
+                        aiBgClean: needEnable && hasAi ? true : cur.aiBgClean,
+                        autoBgClean:
+                            needEnable && !hasAi ? true : cur.autoBgClean,
+                      );
+                    },
                   ),
                   child: Column(
                     children: [
@@ -1779,9 +1920,60 @@ class _PassportPhotoScreenState extends State<PassportPhotoScreen> {
         const SizedBox(height: 10),
         GroupCard(
           children: [
+            if (NativeAndroid.available)
+              ListRow(
+                title: 'AI Portrait Cutout (Offline)',
+                subtitle: slot.aiSegmenting
+                    ? 'Detecting person silhouette…'
+                    : (o.aiMask != null
+                        ? 'Removes any outdoor, room, or busy background'
+                        : 'Tap to run AI person cutout'),
+                onTap: () {
+                  if (o.aiMask == null) {
+                    _updateOpts(
+                      (cur) => cur.copyWith(
+                        aiBgClean: true,
+                        bgColorHex: cur.bgColorHex ?? '#FFFFFF',
+                      ),
+                    );
+                    _runAiSegmentation(slot);
+                  } else {
+                    _updateOpts(
+                      (cur) => cur.copyWith(
+                        aiBgClean: !cur.aiBgClean,
+                        bgColorHex: cur.bgColorHex ?? '#FFFFFF',
+                      ),
+                    );
+                  }
+                },
+                trailing: slot.aiSegmenting
+                    ? SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: c.accent,
+                        ),
+                      )
+                    : Switch(
+                        value: o.aiBgClean,
+                        activeThumbColor: c.accent,
+                        onChanged: (v) {
+                          _updateOpts(
+                            (cur) => cur.copyWith(
+                              aiBgClean: v,
+                              bgColorHex: cur.bgColorHex ?? '#FFFFFF',
+                            ),
+                          );
+                          if (v && o.aiMask == null) {
+                            _runAiSegmentation(slot);
+                          }
+                        },
+                      ),
+              ),
             ListRow(
               title: 'Auto Clean Plain Wall BG',
-              subtitle: 'Removes wall color with soft feathered edges',
+              subtitle: 'Removes uniform wall color around edges',
               onTap: () => _updateOpts(
                 (cur) => cur.copyWith(
                   autoBgClean: !cur.autoBgClean,
@@ -1801,10 +1993,10 @@ class _PassportPhotoScreenState extends State<PassportPhotoScreen> {
             ),
           ],
         ),
-        if (o.autoBgClean)
+        if (o.aiBgClean || o.autoBgClean)
           _sliderRow(
             c,
-            'BG Tolerance',
+            o.aiBgClean ? 'Cutout Edge / Tolerance' : 'BG Tolerance',
             '${(o.bgTolerance * 100).round()}%',
             o.bgTolerance,
             0.06,
@@ -2192,7 +2384,7 @@ class _PassportPhotoScreenState extends State<PassportPhotoScreen> {
             ),
           ),
           TapBounce(
-            onTap: () => _pickPhotos(),
+            onTap: _showAddPersonMenu,
             child: Text('+ Add Person', style: AppType.label(c.accent)),
           ),
         ],

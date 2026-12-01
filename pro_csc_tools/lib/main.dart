@@ -20,10 +20,30 @@ import 'screens/viewer_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  pdfrxFlutterInitialize();
+  try {
+    pdfrxFlutterInitialize();
+  } catch (_) {}
   final state = AppState();
-  await state.init();
-  runApp(ProCscToolsApp(state: state));
+  try {
+    await state.init();
+    runApp(ProCscToolsApp(state: state));
+  } catch (e, st) {
+    runApp(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: Scaffold(
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: SingleChildScrollView(
+                child: Text('Startup error:\n$e\n\n$st'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class ProCscToolsApp extends StatefulWidget {

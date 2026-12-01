@@ -522,6 +522,42 @@ void main() {
       dpi: 100,
     );
     expect(multiPageJpgs.length, overflowPlan.pageCount);
+
+    // AI mask plane + encodeWorkingImageJpg + computeAutoFaceCrop.
+    final workingJpg = encodeWorkingImageJpg(working, maxEdgePx: 200);
+    expect(img.decodeJpg(workingJpg), isNotNull);
+
+    final maskBytes = Uint8List(40 * 50);
+    for (var y = 0; y < 50; y++) {
+      for (var x = 0; x < 40; x++) {
+        final inside = x >= 10 && x < 30 && y >= 10 && y < 45;
+        maskBytes[y * 40 + x] = inside ? 255 : 0;
+      }
+    }
+    final aiRendered = renderPassportPhotoFromWorking(
+      working,
+      PassportEditOptions(
+        bgColorHex: '#FF0000',
+        aiBgClean: true,
+        aiMask: PassportMaskPlane(width: 40, height: 50, alphaBytes: maskBytes),
+        borderMm: 0,
+      ),
+      targetWidthPx: 120,
+    );
+    final cornerPx = aiRendered.getPixel(2, 2);
+    expect(cornerPx.r, greaterThan(220));
+    expect(cornerPx.g, lessThan(30));
+
+    final fit = computeAutoFaceCrop(
+      personBox: const [0.25, 0.15, 0.75, 0.90],
+      sourceWidth: 400,
+      sourceHeight: 500,
+      widthMm: 35,
+      heightMm: 45,
+    );
+    expect(fit.zoom, inInclusiveRange(1.0, 3.6));
+    expect(fit.panX, inInclusiveRange(-1.0, 1.0));
+    expect(fit.panY, inInclusiveRange(-1.0, 1.0));
   });
 }
 
