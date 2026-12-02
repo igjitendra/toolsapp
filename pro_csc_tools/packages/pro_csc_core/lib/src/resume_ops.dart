@@ -8,7 +8,6 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import 'geometry.dart';
-import 'models.dart';
 
 /// Pure-Dart CSC Resume & CV Builder models, draft persistence, and multi-page A4 vector PDF generator.
 
