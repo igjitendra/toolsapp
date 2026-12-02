@@ -6,6 +6,7 @@ Standards ensuring **ProCscTools** stays effortless for counter operators workin
 
 ## 1. Layout & Screen Composition
 
+0. **Native App UI/UX Only (Zero Web Clones):** Even when building a tool whose functionality matches a `procsctools.in` web tool, NEVER copy web HTML/CSS layouts, web gradients, green/blue web toast banners, or website visual themes. Always build screens with ProCscTools' native layout grammar (`BackHeader`, `GlowSurface(colors: c.hero)` header, `GroupLabel`, `GroupCard`, `ListRow`, `SegmentedPill`, `FilterChipPill`, `AppBtn`, `SmoothReveal`) and Dark Red light/dark palette (`PaletteScope.of(context)`).
 1. **Above-the-Fold Clarity:** Every top-level screen starts with clear breathing room, a single bold title (`largeTitle`), quick-search / Scan action (`HeaderScanButton`), and scannable `GroupLabel` + `GroupCard` / grid blocks.
 2. **Card Density Discipline:** Tool grid cards show **icon tile (`ToolArtTile`), short 2–3 word title, and concise 1–2 line summary** (`maxLines: 2, overflow: TextOverflow.ellipsis`) — never cram extra badges, long paragraphs, or nested menus inside grid tiles.
 3. **Scroll & Viewport Safety (`360×780` Standard):**

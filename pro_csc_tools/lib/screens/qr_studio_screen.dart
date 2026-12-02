@@ -34,12 +34,11 @@ class QrStudioScreen extends StatefulWidget {
 
 class _QrStudioScreenState extends State<QrStudioScreen> {
   static const List<(String, String)> _swatches = [
-    ('#000000', 'Black'),
+    ('#000000', 'Ink Black'),
     ('#B91C1C', 'Dark Red'),
-    ('#1D4ED8', 'Blue'),
-    ('#047857', 'Emerald'),
-    ('#6D28D9', 'Purple'),
-    ('#B45309', 'Amber'),
+    ('#2B0B10', 'Deep Wine'),
+    ('#1E293B', 'Charcoal'),
+    ('#0F4C81', 'Ink Navy'),
   ];
 
   // Form controllers
@@ -478,11 +477,38 @@ class _QrStudioScreenState extends State<QrStudioScreen> {
                   : ListView(
                       padding: const EdgeInsets.fromLTRB(18, 0, 18, 36),
                       children: [
-                        Text('QR & UPI Studio', style: AppType.largeTitle(c.ink)),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Generate UPI payment, WiFi, URL, vCard, or text QR codes offline with logo & poster export.',
-                          style: AppType.small(c.sub),
+                        GlowSurface(
+                          colors: c.hero,
+                          radius: AppRadii.card,
+                          child: Padding(
+                            padding: const EdgeInsets.all(18),
+                            child: Row(
+                              children: [
+                                const ToolArtTile(
+                                  'qrGeneratorStudio',
+                                  size: 54,
+                                  bg: BrandColors.cool,
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'QR & UPI Studio',
+                                        style: AppType.title(Colors.white).copyWith(fontSize: 21),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        'UPI Pay, WiFi, URL, vCard & A4 Standee PDF offline.',
+                                        style: AppType.small(BrandColors.cool),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                         const SizedBox(height: 14),
                         _buildPreviewColumn(c),

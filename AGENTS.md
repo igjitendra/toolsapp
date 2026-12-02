@@ -40,7 +40,8 @@ Any PR, commit, or task that adds, removes, or modifies **ANY** of the following
 
 1. **Never Use Float (`double`) for Money:**
    All monetary amounts (service fees, paid amounts, customer khata/udhar balances, wallet deposits, commissions, discounts, GST, invoice totals) MUST be stored and computed strictly in **integer paise** (`int`, e.g., ₹150.50 = `15050` paise). Convert to formatted rupee strings only in UI/receipt formatters.
-2. **Dark Red Theme & Icon Discipline ([`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md)):**
+2. **Dark Red Theme, Native App UI/UX & Icon Discipline ([`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md)):**
+   - **Never Copy Web UI/UX or Web Colors:** When building or porting any tool inspired by `procsctools.in` or external web utilities, implement ONLY the functional capabilities and data/export logic. NEVER copy web layouts, web CSS cards/gradients/banners, or website color schemes (blue/orange/indigo/green/purple UI chrome). Every screen MUST use ProCscTools' native UI/UX kit (`GlowSurface` hero, `BackHeader`, `GroupLabel`, `GroupCard`, `ListRow`, `SegmentedPill`, `FilterChipPill`, `AppBtn`, `SmoothReveal`) and Dark Red theme tokens (`PaletteScope.of(context)` / `BrandColors.*` / `ScanUiColors.*`).
    - Never hard-code orange (`#FF5C34`, `#FF6A45`, etc.) or ad-hoc hex colors in screens. Always pull from `PaletteScope.of(context)` (`c.accent`, `c.surface`, `c.ink`, etc.), `BrandColors.*`, or `ScanUiColors.*`.
    - Active icons on cards/lists/toolbars/tiles use dark red (`c.accent`); icons placed **on top of** `c.accent` or `c.hero` MUST use crisp high-contrast `Colors.white` (never dark-on-dark).
    - Every `Mdi.*` icon glyph MUST be verified to exist in [`pro_csc_tools/lib/app/icons.dart`](pro_csc_tools/lib/app/icons.dart) matching `assets/fonts/mdi.ttf`.

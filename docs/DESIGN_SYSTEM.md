@@ -2,7 +2,7 @@
 
 **Source of Truth in Code:** [`pro_csc_tools/lib/app/theme.dart`](../pro_csc_tools/lib/app/theme.dart), [`kit.dart`](../pro_csc_tools/lib/app/kit.dart), and [`icons.dart`](../pro_csc_tools/lib/app/icons.dart).
 
-> **Rule:** Never hard-code ad-hoc hex colors or orange shades (`#FF5C34`, `#FF6A45`, etc.) in screens. Read tokens via `final c = PaletteScope.of(context);`, `BrandColors.*`, or `ScanUiColors.*`.
+> **Rule:** Never hard-code ad-hoc hex colors or orange shades (`#FF5C34`, `#FF6A45`, etc.) in screens, and **never copy external website/web-tool UI/UX or color palettes**. Every screen MUST use ProCscTools' native UI/UX components (`kit.dart`) and Dark Red theme tokens via `final c = PaletteScope.of(context);`, `BrandColors.*`, or `ScanUiColors.*`.
 
 ---
 

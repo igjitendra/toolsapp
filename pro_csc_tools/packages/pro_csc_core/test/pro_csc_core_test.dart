@@ -1121,7 +1121,7 @@ void main() {
       centerName: 'Digital India Center',
       mobile: '9876543210',
       email: 'vle@digitalseva.in',
-      template: IdCardTemplateId.govtGold,
+      template: IdCardTemplateId.proCrimson,
       orientation: IdCardOrientation.landscape,
       photoBytes: _samplePng(w: 160, h: 160),
       signatureBytes: sigPng,
@@ -1140,7 +1140,10 @@ void main() {
     expect(decodedBack.height, 638);
 
     final portraitPng = renderIdCardFacePngBytes(
-      cardData.copyWith(orientation: IdCardOrientation.portrait),
+      cardData.copyWith(
+        orientation: IdCardOrientation.portrait,
+        template: IdCardTemplateId.cleanIvory,
+      ),
       isBack: false,
     );
     final decodedPortrait = img.decodePng(portraitPng);
@@ -1151,7 +1154,7 @@ void main() {
     expect(utf8.decode(cr80Pdf.sublist(0, 5), allowMalformed: true), '%PDF-');
 
     final a4Pdf = await buildIdCardPdfBytes(
-      cardData.copyWith(template: IdCardTemplateId.obsidianPremium),
+      cardData.copyWith(template: IdCardTemplateId.officialSlate),
       a4PrintSheet: true,
     );
     expect(utf8.decode(a4Pdf.sublist(0, 5), allowMalformed: true), '%PDF-');

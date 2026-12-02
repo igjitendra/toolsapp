@@ -54,7 +54,7 @@ class _IdCardStudioScreenState extends State<IdCardStudioScreen>
         'This ID card is the property of CSC e-Governance Services. It must be presented upon request. Unauthorized use is prohibited. Valid only with authorized signature and photo.',
   );
 
-  IdCardTemplateId _template = IdCardTemplateId.royalBlue;
+  IdCardTemplateId _template = IdCardTemplateId.proCrimson;
   IdCardOrientation _orientation = IdCardOrientation.landscape;
   bool _showBack = false;
   int _formSection = 0; // 0 = Front Side, 1 = Back Side
@@ -183,7 +183,7 @@ class _IdCardStudioScreenState extends State<IdCardStudioScreen>
       _helplineCtrl.text = def.helpline;
       _authorityCtrl.text = def.issuingAuthority;
       _termsCtrl.text = def.terms;
-      _template = IdCardTemplateId.royalBlue;
+      _template = IdCardTemplateId.proCrimson;
       _orientation = IdCardOrientation.landscape;
       _photoBytes = null;
       _uploadedSigBytes = null;
@@ -196,7 +196,7 @@ class _IdCardStudioScreenState extends State<IdCardStudioScreen>
 
   Future<void> _pickPhoto() async {
     try {
-      final picked = await PlatformFiles.pickImages(multiple: false);
+      final picked = await PlatformFiles.pickImages(multi: false);
       if (picked.isEmpty) return;
       final bytes = await File(picked.first.path).readAsBytes();
       if (!mounted) return;
@@ -213,7 +213,7 @@ class _IdCardStudioScreenState extends State<IdCardStudioScreen>
 
   Future<void> _pickSignatureImage() async {
     try {
-      final picked = await PlatformFiles.pickImages(multiple: false);
+      final picked = await PlatformFiles.pickImages(multi: false);
       if (picked.isEmpty) return;
       final bytes = await File(picked.first.path).readAsBytes();
       if (!mounted) return;
@@ -485,39 +485,56 @@ class _IdCardStudioScreenState extends State<IdCardStudioScreen>
   }
 
   Widget _buildTitleHeader(AppPalette c) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('CSC ID Card Maker', style: AppType.largeTitle(c.ink)),
-              const SizedBox(height: 2),
-              Text(
-                'CR-80 (${_orientation == IdCardOrientation.portrait ? "5.4 × 8.6" : "8.6 × 5.4"} cm) • Photo, Sign, QR & Code128 Barcode',
-                style: AppType.small(c.sub),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 8),
-        Wrap(
-          spacing: 6,
+    return GlowSurface(
+      colors: c.hero,
+      radius: AppRadii.card,
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _SmallHeaderChip(
-              icon: Mdi.storefrontOutline,
-              label: 'Shop Profile',
-              onTap: _fillFromShopProfile,
+            Row(
+              children: [
+                const ToolArtTile('cscIdCardMaker', size: 54, bg: BrandColors.cool),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'CSC ID Card Maker',
+                        style: AppType.title(Colors.white).copyWith(fontSize: 21),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'CR-80 (${_orientation == IdCardOrientation.portrait ? "5.4 × 8.6" : "8.6 × 5.4"} cm) • QR & Code128',
+                        style: AppType.small(BrandColors.cool),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            _SmallHeaderChip(
-              icon: Mdi.restore,
-              label: 'Reset',
-              onTap: _resetSample,
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _HeroActionChip(
+                  icon: Mdi.storefrontOutline,
+                  label: 'Fill Shop Profile',
+                  onTap: _fillFromShopProfile,
+                ),
+                _HeroActionChip(
+                  icon: Mdi.restore,
+                  label: 'Reset',
+                  onTap: _resetSample,
+                ),
+              ],
             ),
           ],
         ),
-      ],
+      ),
     );
   }
 
@@ -1059,8 +1076,11 @@ class _IdCardFaceWidget extends StatelessWidget {
     final qrColor = _hex(style.qrHex);
     final borderCol = style.borderHex != null ? _hex(style.borderHex!) : null;
     final portrait = data.orientation == IdCardOrientation.portrait;
-    final titleColor = style.goldTitle ? accent : Colors.white;
-    final dimWhite = Colors.white.withValues(alpha: 0.84);
+    final primaryInk = style.isLight ? const Color(0xFF2B0B10) : Colors.white;
+    final titleColor = style.goldTitle ? accent : primaryInk;
+    final dimInk = style.isLight
+        ? const Color(0xFF7A5B60)
+        : Colors.white.withValues(alpha: 0.84);
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(14),
@@ -1081,14 +1101,15 @@ class _IdCardFaceWidget extends StatelessWidget {
           portrait ? 10 : 8,
         ),
         child: isBack
-            ? _buildBackFace(accent, badgeBg, badgeText, dimWhite, portrait)
+            ? _buildBackFace(accent, badgeBg, badgeText, primaryInk, dimInk, portrait)
             : _buildFrontFace(
                 accent: accent,
                 badgeBg: badgeBg,
                 badgeText: badgeText,
                 titleColor: titleColor,
-                dimWhite: dimWhite,
+                dimWhite: dimInk,
                 qrColor: qrColor,
+                isLight: style.isLight,
                 portrait: portrait,
               ),
       ),
@@ -1206,6 +1227,7 @@ class _IdCardFaceWidget extends StatelessWidget {
     required Color titleColor,
     required Color dimWhite,
     required Color qrColor,
+    required bool isLight,
     required bool portrait,
   }) {
     final name = data.fullName.trim().isEmpty ? 'VLE Name' : data.fullName.trim();
@@ -1230,7 +1252,9 @@ class _IdCardFaceWidget extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.14),
+                        color: isLight
+                            ? badgeBg
+                            : Colors.white.withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(5),
                       ),
                       child: Text(
@@ -1447,7 +1471,8 @@ class _IdCardFaceWidget extends StatelessWidget {
     Color accent,
     Color badgeBg,
     Color badgeText,
-    Color dimWhite,
+    Color primaryInk,
+    Color dimInk,
     bool portrait,
   ) {
     return Column(
@@ -1459,10 +1484,10 @@ class _IdCardFaceWidget extends StatelessWidget {
           color: accent.withValues(alpha: 0.28),
           margin: const EdgeInsets.symmetric(vertical: 6),
         ),
-        _BackFieldRow(label: 'Issue Date', value: data.issueDate, accent: accent),
-        _BackFieldRow(label: 'Expiry Date', value: data.expiryDate, accent: accent),
-        _BackFieldRow(label: 'Helpline', value: data.helpline, accent: accent),
-        _BackFieldRow(label: 'Authority', value: data.issuingAuthority, accent: accent),
+        _BackFieldRow(label: 'Issue Date', value: data.issueDate, accent: accent, ink: primaryInk),
+        _BackFieldRow(label: 'Expiry Date', value: data.expiryDate, accent: accent, ink: primaryInk),
+        _BackFieldRow(label: 'Helpline', value: data.helpline, accent: accent, ink: primaryInk),
+        _BackFieldRow(label: 'Authority', value: data.issuingAuthority, accent: accent, ink: primaryInk),
         const SizedBox(height: 6),
         Text(
           'Terms & Conditions',
@@ -1481,7 +1506,7 @@ class _IdCardFaceWidget extends StatelessWidget {
               fontFamily: 'Poppins',
               fontSize: portrait ? 8.2 : 7.5,
               height: 1.32,
-              color: dimWhite,
+              color: dimInk,
             ),
             maxLines: portrait ? 7 : 4,
             overflow: TextOverflow.ellipsis,
@@ -1505,7 +1530,7 @@ class _IdCardFaceWidget extends StatelessWidget {
                 fontFamily: 'Poppins',
                 fontSize: 7.5,
                 fontWeight: FontWeight.w600,
-                color: dimWhite,
+                color: dimInk,
               ),
             ),
           ],
@@ -1563,11 +1588,13 @@ class _BackFieldRow extends StatelessWidget {
   final String label;
   final String value;
   final Color accent;
+  final Color ink;
 
   const _BackFieldRow({
     required this.label,
     required this.value,
     required this.accent,
+    required this.ink,
   });
 
   @override
@@ -1596,11 +1623,11 @@ class _BackFieldRow extends StatelessWidget {
           Expanded(
             child: Text(
               value.trim().isEmpty ? '—' : value.trim(),
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'Poppins',
                 fontSize: 8.2,
                 fontWeight: FontWeight.w500,
-                color: Colors.white,
+                color: ink,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -1839,12 +1866,12 @@ class _FieldBox extends StatelessWidget {
   }
 }
 
-class _SmallHeaderChip extends StatelessWidget {
+class _HeroActionChip extends StatelessWidget {
   final int icon;
   final String label;
   final VoidCallback onTap;
 
-  const _SmallHeaderChip({
+  const _HeroActionChip({
     required this.icon,
     required this.label,
     required this.onTap,
@@ -1852,22 +1879,21 @@ class _SmallHeaderChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = PaletteScope.of(context);
     return TapBounce(
       onTap: onTap,
       borderRadius: BorderRadius.circular(99),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: c.accentSoft,
+          color: BrandColors.cool,
           borderRadius: BorderRadius.circular(99),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            MdiIcon(icon, size: 15, color: c.accent),
-            const SizedBox(width: 4),
-            Text(label, style: AppType.num(c.accentInk)),
+            MdiIcon(icon, size: 15, color: BrandColors.crimson),
+            const SizedBox(width: 5),
+            Text(label, style: AppType.num(BrandColors.crimson)),
           ],
         ),
       ),
@@ -1895,93 +1921,79 @@ class _StatusBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = PaletteScope.of(context);
-    final bg = isError ? c.accentSoft : const Color(0xFFDCFCE7);
-    final fg = isError ? c.accentInk : const Color(0xFF15803D);
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(AppRadii.group),
-        border: Border.all(
-          color: fg.withValues(alpha: 0.28),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(text, style: AppType.med(fg)),
-          if (!isError && saved != null) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                if (onDownloads != null)
-                  _ActionPill(
-                    icon: Mdi.downloadOutline,
-                    label: 'Save to Downloads',
-                    fg: fg,
-                    onTap: onDownloads!,
-                  ),
-                if (onShare != null)
-                  _ActionPill(
-                    icon: Mdi.shareVariantOutline,
-                    label: 'Share',
-                    fg: fg,
-                    onTap: onShare!,
-                  ),
-                if (onOpenFiles != null)
-                  _ActionPill(
-                    icon: Mdi.folderOutline,
-                    label: 'Files Tab',
-                    fg: fg,
-                    onTap: () {
-                      Navigator.of(context).pop();
-                      onOpenFiles?.call();
-                    },
-                  ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _ActionPill extends StatelessWidget {
-  final int icon;
-  final String label;
-  final Color fg;
-  final VoidCallback onTap;
-
-  const _ActionPill({
-    required this.icon,
-    required this.label,
-    required this.fg,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return TapBounce(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(99),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    if (isError) {
+      return Container(
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.85),
-          borderRadius: BorderRadius.circular(99),
+          color: c.accentSoft,
+          borderRadius: BorderRadius.circular(AppRadii.group),
+          border: Border.all(color: c.accent.withValues(alpha: 0.35)),
         ),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
           children: [
-            MdiIcon(icon, size: 15, color: fg),
-            const SizedBox(width: 4),
-            Text(label, style: AppType.num(fg)),
+            MdiIcon(Mdi.alertCircleOutline, size: 18, color: c.accent),
+            const SizedBox(width: 8),
+            Expanded(child: Text(text, style: AppType.med(c.accentInk))),
           ],
         ),
-      ),
+      );
+    }
+
+    return GroupCard(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  if (saved != null)
+                    DocGlyph(
+                      saved!.name.toLowerCase().endsWith('.pdf')
+                          ? DocKind.pdf
+                          : DocKind.jpg,
+                    )
+                  else
+                    MdiIcon(Mdi.check, size: 18, color: c.accent),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(text, style: AppType.med(c.ink))),
+                ],
+              ),
+              if (saved != null) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (onDownloads != null)
+                      FilterChipPill(
+                        'Save to Downloads',
+                        false,
+                        onTap: onDownloads!,
+                      ),
+                    if (onShare != null)
+                      FilterChipPill(
+                        'Share',
+                        false,
+                        onTap: onShare!,
+                      ),
+                    if (onOpenFiles != null)
+                      FilterChipPill(
+                        'Files Tab',
+                        false,
+                        onTap: () {
+                          Navigator.of(context).pop();
+                          onOpenFiles?.call();
+                        },
+                      ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

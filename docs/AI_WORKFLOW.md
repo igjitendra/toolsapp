@@ -42,6 +42,7 @@ Check these gates before writing implementation code:
 4. Android `MethodChannel` payloads stay small (pass file paths, never raw PDF/image byte blobs over Binder).
 5. Non-Latin (Devanagari/Hindi) PDF generation embeds a Unicode `.ttf` font.
 6. New user-facing UI strings use localized keys (EN / HI / Hinglish).
+7. New or ported tools NEVER copy web UI/UX or web colors — always implement using ProCscTools' native `kit.dart` UI/UX patterns and Dark Red theme tokens (`PaletteScope.of(context)`).
 
 ### Step 4: Implement Modular Code
 - Make small, direct, cohesive edits matching repository style.
