@@ -362,14 +362,16 @@ void main() {
     expect(crop![2], lessThan(0.95));
   });
 
-  test('tool catalog has 32 tools and workflow chains steps', () async {
-    expect(allTools.length, 32);
-    expect(allTools.map((t) => t.id).toSet().length, 32);
+  test('tool catalog has 33 tools and workflow chains steps', () async {
+    expect(allTools.length, 33);
+    expect(allTools.map((t) => t.id).toSet().length, 33);
     expect(toolById('passportPhoto')?.section, 0);
+    expect(toolById('qrGeneratorStudio')?.section, 5);
 
     final stepsCatalog = workflowStepTools();
     expect(stepsCatalog.map((t) => t.id), isNot(contains('passportPhoto')));
     expect(stepsCatalog.map((t) => t.id), isNot(contains('scan')));
+    expect(stepsCatalog.map((t) => t.id), isNot(contains('qrGeneratorStudio')));
     expect(stepsCatalog.map((t) => t.id), isNot(contains('workflow')));
     expect(
       stepsCatalog.every((t) => t.input == ToolInputKind.pdf || t.input == ToolInputKind.pdfs),
@@ -976,6 +978,69 @@ void main() {
       expect(bytes.length, greaterThan(500));
       expect(utf8.decode(bytes.sublist(0, 5), allowMalformed: true), '%PDF-');
     }
+  });
+
+  test('QR Studio payload builders, PNG, SVG, and Poster PDF exports work offline', () async {
+    expect(buildUrlQrPayload('procsctools.in'), 'https://procsctools.in');
+    expect(() => buildUrlQrPayload('   '), throwsA(isA<UserError>()));
+
+    final amountPaise = parseQrAmountPaise('500.50');
+    expect(amountPaise, 50050);
+    final upi = buildUpiQrPayload(
+      vpa: '6387617678@paytm',
+      payeeName: 'Pal CSC Center',
+      amountPaise: amountPaise,
+      note: 'Fee',
+    );
+    expect(upi, startsWith('upi://pay?pa=6387617678%40paytm'));
+    expect(upi, contains('&am=500.50'));
+    expect(upi, contains('&cu=INR'));
+    expect(
+      () => buildUpiQrPayload(vpa: 'invalidvpa', payeeName: 'Shop'),
+      throwsA(isA<UserError>()),
+    );
+
+    final wifi = buildWifiQrPayload(ssid: 'Shop;WiFi', password: 'pass:123', security: 'WPA');
+    expect(wifi, r'WIFI:S:Shop\;WiFi;T:WPA;P:pass\:123;;');
+
+    final vcard = buildVcardQrPayload(
+      fullName: 'Ramesh Kumar',
+      phone: '+91 9876543210',
+      email: 'ramesh@example.com',
+      organization: 'CSC Center',
+    );
+    expect(vcard, contains('BEGIN:VCARD'));
+    expect(vcard, contains('TEL;TYPE=CELL:+91 9876543210'));
+    expect(vcard, contains('END:VCARD'));
+
+    final cfg = QrStudioConfig(
+      type: QrContentType.upi,
+      fgHex: '#B91C1C',
+      sizePx: 320,
+      errLevel: QrErrLevel.m,
+      logoKind: QrLogoKind.upiBadge,
+      showBanner: true,
+      bannerTitle: 'SCAN TO PAY',
+      bannerSubtitle: 'Pal CSC Center',
+    );
+    expect(cfg.effectiveErrLevel, QrErrLevel.h);
+
+    final matrix = buildQrMatrix(upi, cfg.effectiveErrLevel);
+    expect(matrix.moduleCount, greaterThanOrEqualTo(21));
+
+    final png = renderQrPngBytes(upi, cfg);
+    final decodedPng = img.decodePng(png);
+    expect(decodedPng, isNotNull);
+    expect(decodedPng!.width, 320);
+    expect(decodedPng.height, greaterThan(320));
+
+    final svg = buildQrSvg(upi, cfg);
+    expect(svg, contains('<svg'));
+    expect(svg, contains('fill="#B91C1C"'));
+    expect(svg, contains('SCAN TO PAY'));
+
+    final posterPdf = await buildQrPosterPdfBytes(upi, cfg);
+    expect(utf8.decode(posterPdf.sublist(0, 5), allowMalformed: true), '%PDF-');
   });
 }
 

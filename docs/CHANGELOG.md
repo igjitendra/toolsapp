@@ -6,6 +6,10 @@ All notable changes to **ProCscTools** are documented in this file following [Ke
 
 ## [Unreleased]
 ### Added
+- **QR & UPI Code Generator Studio (`qrGeneratorStudio` — 33rd Live Tool):**
+  - Added pure-Dart [`qr_ops.dart`](../pro_csc_tools/packages/pro_csc_core/lib/src/qr_ops.dart) (`buildUrlQrPayload`, integer-paise `buildUpiQrPayload` / `parseQrAmountPaise`, `buildWifiQrPayload`, `buildVcardQrPayload`, `buildPlainTextQrPayload`, `buildQrMatrix`, `renderQrPngBytes`, vector `buildQrSvg`, and A4 `buildQrPosterPdfBytes`) + unit tests in `pro_csc_core_test.dart`.
+  - Built [`QrStudioScreen`](../pro_csc_tools/lib/screens/qr_studio_screen.dart) matching `procsctools.in/tools/qr-code-generator/` in ProCscTools' Dark Red palette with live preview, 5 modes (`URL`, `UPI Pay`, `WiFi`, `vCard`, `Text`), 6 color swatches + custom HSV/Hex color picker, Center Logo badges (`None`, `CSC`, `UPI`, `Pick Image`) with automatic ECC `H (30%)` lock, Shop Standee Poster Frame, `240–1200px` resolution slider, `PNG`/`SVG`/`A4 Poster PDF`/System Share/Clipboard Copy exports, and direct **Stamp on PDF** (`qrPdf`) handoff.
+  - Wired `qrGeneratorStudio` into `backend.dart` (`allTools` = 33, `_excludedWorkflowIds`), `main.dart`, `kit.dart` (`ToolArtTile`), `all_tools_screen.dart`, and synced `FEATURES.md`, `DOMAIN_RULES.md`, `NAVIGATION.md`, `PROJECT_STATUS.md`.
 - **CSC Shop ERP Tab (`AppTab.erp`) & Pure-Dart Business Engine (`pro_csc_core`):**
   - Added **ERP** tab to `_MobileNavPill` (`Home | ERP | Tools | Files | Settings`) and `_DesktopSidebar` (`main.dart`, `state.dart`) powered by `ErpStore` (`erp_models.dart`, `erp_store.dart`, `erp_receipt_pdf.dart`), `ErpScreen` (`erp_screen.dart`), and `erp_sheets.dart`.
   - **Desk & Token Queue:** `+ Naya Kaam` quick entry with daily sequential tokens (`T-001`...), 1-tap Service Rate Card auto-fill, Portal Ref No., file attachment from `StorageManager`, WhatsApp status/ready notifications, and workflow status chips (`Queued`, `In Progress`, `Submitted`, `Portal Hold`, `Ready`, `Delivered`, `Cancelled`).

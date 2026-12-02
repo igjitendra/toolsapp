@@ -57,6 +57,7 @@ class _AllToolsScreenState extends State<AllToolsScreen> {
     'redact',
     'watermark',
     'metadata',
+    'qrGeneratorStudio',
     'workflow',
   };
 

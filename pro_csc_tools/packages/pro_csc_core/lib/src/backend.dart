@@ -168,6 +168,7 @@ const Set<String> _excludedWorkflowIds = {
   'pdfToText',
   'pdfToDocx',
   'comparePdfs',
+  'qrGeneratorStudio',
 };
 
 List<ToolDef> workflowStepTools() =>
@@ -1025,6 +1026,16 @@ final List<ToolDef> allTools = [
         ),
       ];
     },
+  ),
+  ToolDef(
+    id: 'qrGeneratorStudio',
+    section: 5,
+    title: 'QR & UPI Generator',
+    desc: 'Create custom QR codes for URL, UPI payments, WiFi, vCard contacts, or text with logo, colors, PNG, SVG & PDF poster export.',
+    cta: 'Open QR Studio',
+    doing: 'Generating QR',
+    input: ToolInputKind.images,
+    run: (_, __, ___) async => failUser('Open QR & UPI Generator from Tools.'),
   ),
 
   // ── 6: Automate ──

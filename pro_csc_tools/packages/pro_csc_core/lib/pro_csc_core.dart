@@ -9,4 +9,5 @@ export 'src/geometry.dart';
 export 'src/models.dart';
 export 'src/passport_ops.dart';
 export 'src/pure_ops.dart';
+export 'src/qr_ops.dart';
 export 'src/storage.dart';

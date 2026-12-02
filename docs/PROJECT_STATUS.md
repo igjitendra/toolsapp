@@ -22,7 +22,8 @@
 
 | Module | Live (`v3.0.0`) | Next Target (`v3.1+`) | Notes |
 |---|---|---|---|
-| **32-Tool PDF / Image / Workflow Core** | **Complete** | Add 76 CSC tools (`FEATURES.md`) | Tested via `pro_csc_core_test.dart` |
+| **33-Tool PDF / Image / QR / Workflow Core** | **Complete** | Add remaining 75 CSC tools (`FEATURES.md`) | Verified via `pro_csc_core_test.dart`; includes new `qrGeneratorStudio` (`qr_ops.dart`) |
+| **QR & UPI Code Generator Studio** | **Complete** | — | Live `QrStudioScreen` (`URL`, `UPI Pay` paise-accurate, `WiFi`, `vCard`, `Text`, Color Swatches + HSV picker, Center Logo + ECC `H` lock, Shop Standee Frame, `PNG` / `SVG` / `A4 Poster PDF` / `Share` / `Copy` / `Stamp on PDF`) |
 | **Native Android Engine (`MainActivity.kt`)** | **Complete** | Add `NotoSansDevanagari` PDF support | Path-based IPC + R8 keep rules active |
 | **Scanner & Review Editors** | **Complete** | Batch auto-scan folder preset | Live YUV quad, Crop Loupe, Cleanup, Markup, Reorder, Apply-all; Tool #1 audited (`PopScope`, picker error SnackBar, smooth Capture↔Review transitions) |
 | **Passport Photo Print Studio** | **Complete** | Add PVC Card CR-80 Studio (`v3.3`) | Tool #2 audited: `PassportWorkingImage`, ML Kit cutout, auto face fit, manual brush, custom count, multi-page sheet PDF/JPG, resilient pickers |

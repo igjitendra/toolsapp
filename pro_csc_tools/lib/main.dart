@@ -14,6 +14,7 @@ import 'screens/erp_screen.dart';
 import 'screens/files_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/passport_photo_screen.dart';
+import 'screens/qr_studio_screen.dart';
 import 'screens/scanner_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/tool_screen.dart';
@@ -189,6 +190,22 @@ class _MainShell extends StatelessWidget {
             appState: appState,
             onOpenViewer: (p, n) => _openViewer(context, p, n),
             onOpenFiles: () => appState.setTab(AppTab.files),
+          ),
+        ),
+      );
+      return;
+    }
+    if (id == 'qrGeneratorStudio') {
+      Navigator.of(context).push(
+        _smoothSlideRoute(
+          QrStudioScreen(
+            appState: appState,
+            onOpenViewer: (p, n) => _openViewer(context, p, n),
+            onOpenFiles: () => appState.setTab(AppTab.files),
+            onOpenQrStampTool: () {
+              Navigator.of(context).pop();
+              _openTool(context, 'qrPdf');
+            },
           ),
         ),
       );

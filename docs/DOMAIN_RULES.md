@@ -71,6 +71,10 @@ These rules govern ALL calculations, document pipelines, and CSC business data i
    - `maskAadhaarPdf` MUST render solid black/dark-red filled vector rectangles AND/OR flatten page raster so underlying selectable text cannot be copied from masked PDF areas.
 5. **Non-Latin (Hindi/Devanagari) PDF Rendering:**
    - WinAnsi helper (`winAnsi(...)`) is ONLY for Latin-1 Type1 fonts (`watermark`, `pageNumbers`, simple English `fillSign`). Any Hindi/Devanagari receipt, affidavit, resume, or notice MUST embed a Unicode TrueType font (`NotoSansDevanagari-Regular.ttf`).
+6. **QR & UPI Studio Payload Rules (`qr_ops.dart`):**
+   - **UPI QR (`upi://pay`):** Validate VPA contains `@` and payee name is non-empty. Optional `amount` (`am=`) MUST parse via `parseQrAmountPaise` to exact integer paise (`formatPaiseForUpi`) with zero float arithmetic and append `&cu=INR`.
+   - **WiFi QR:** Escape `\`, `;`, `,`, and `:` in SSID and password per ZXing `WIFI:S:...;T:<WPA|WEP|nopass>;P:...;;`.
+   - **Logo ECC Lock:** Whenever a center logo (`cscCrown`, `upiBadge`, or custom gallery image) is active, force Error Correction Level to **`H (30%)`** (`effectiveErrLevel`) so the center backing pad never breaks scannability.
 
 ---
 

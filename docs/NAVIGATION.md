@@ -31,6 +31,7 @@
 | `/scanner/draw` | `ScanDrawEditor` (`scan_editors.dart`) | `ScanShot`, `cleanup: bool` | `fullscreenDialog` push | **Live** |
 | `/scanner/reorder` | `ScanReorderSheet` (`scan_editors.dart`) | `List<ScanPage>` | `fullscreenDialog` push | **Live** |
 | `/passport-studio` | `PassportPhotoScreen` (`passport_photo_screen.dart`) | `appState`, `onOpenViewer`, `onOpenFiles` | Fullscreen studio push | **Live** |
+| `/studio/qr-generator` | `QrStudioScreen` (`qr_studio_screen.dart`) | `appState`, `onOpenViewer`, `onOpenFiles`, `onOpenQrStampTool` | Fullscreen studio push (`_smoothSlideRoute`) | **Live** |
 | `/viewer` | `ViewerScreen` (`viewer_screen.dart`) | `path`, `name` | Fullscreen PDFium viewer | **Live** |
 | `/csc/work-orders` | `WorkOrderDeskScreen` | `filterStatus?`, `tokenDate?` | Fullscreen push | **Planned (`v3.1.0`)** |
 | `/csc/work-orders/:id` | `WorkOrderDetailScreen` | `workOrderId` | Fullscreen push | **Planned (`v3.1.0`)** |

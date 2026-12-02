@@ -15,18 +15,18 @@
 | 2 | **Arrange & Clean PDF Pages** | 6 | 4 | 10 |
 | 3 | **Fill, Stamp & Sign PDF** | 6 | 4 | 10 |
 | 4 | **Protect, Shrink & OCR** | 4 | 4 | 8 |
-| 5 | **Convert, Extract & Compare** | 5 | 5 | 10 |
+| 5 | **Convert, Extract & Compare** | 6 | 4 | 10 |
 | 6 | **Automate & Batch Chains** | 1 | 5 | 6 |
 | 7 | **CSC Customer & Work Desk** | 0 | 10 | 10 |
 | 8 | **CSC Billing, Khata & Cashbook** | 0 | 10 | 10 |
 | 9 | **Govt Form & Portal Helpers** | 0 | 8 | 8 |
 | 10 | **Calculators & Indian Converters** | 0 | 10 | 10 |
 | 11 | **Templates, Makers & Shop Utilities** | 0 | 6 | 6 |
-| — | **TOTAL** | **32** | **76** | **108** |
+| — | **TOTAL** | **33** | **75** | **108** |
 
 ---
 
-## Category 0–6: Current Live 32 Tools (`v3.0.0` Verified)
+## Category 0–6: Current Live 33 Tools (`v3.0+` Verified)
 
 *(Exact `id` and `section` match `pro_csc_tools/packages/pro_csc_core/lib/src/backend.dart`.)*
 
@@ -63,6 +63,7 @@
 | 5 | `pdfToText` | PDF to Text / Markdown | `pdf` | PDFBox / `pdfrx` text extraction | **Live (`v3.0`)** |
 | 5 | `pdfToDocx` | PDF to Word (.docx) | `pdf` | Pure-Dart OOXML `.docx` builder | **Live (`v3.0`)** |
 | 5 | `comparePdfs` | Compare PDFs | `pdfs` | Unified text diff viewer | **Live (`v3.0`)** |
+| 5 | `qrGeneratorStudio` | QR & UPI Generator | `images` | Pure-Dart `qr` + `image` + `pdf` (URL/UPI/WiFi/vCard/Text, Logo, PNG/SVG/PDF Poster) | **Live (`v3.0+`)** |
 | 6 | `workflow` | PDF Workflow Builder | `pdf` | Sequential pure-Dart chain engine | **Live (`v3.0`)** |
 
 ---
@@ -97,7 +98,6 @@
 | 5 | `markdownToPdf` | Hindi/English Rich Text to PDF | NotoSansDevanagari + Poppins Unicode PDF writer | `v3.3.0` |
 | 5 | `imagesToZip` | Batch Export Images to ZIP | Export photo/scan sets neatly zipped | `v3.4.0` |
 | 5 | `webpPngJpgConvert` | Image Format Converter | Offline JPG ↔ PNG ↔ WEBP conversion | `v3.4.0` |
-| 5 | `qrGeneratorStudio` | QR & UPI Payment QR Studio | Generate UPI pay QR, Wi-Fi QR, URL/Text PNG/PDF cards | `v3.3.0` |
 | 6 | `chainScanOcrShrink` | Preset: Scan → OCR → 200KB | One-tap CSC portal-ready PDF chain | `v3.3.0` |
 | 6 | `chainAadhaarPrint` | Preset: Unlock → Mask → PVC | Safe e-Aadhaar print workflow | `v3.3.0` |
 | 6 | `chainBundleDocs` | Preset: Docs + Certs Merge + Compress | Merge 5+ docs & fit under portal MB cap | `v3.3.0` |

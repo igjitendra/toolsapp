@@ -678,6 +678,7 @@ class ToolArtTile extends StatelessWidget {
       'pdfToText' => Mdi.formatText,
       'pdfToDocx' => Mdi.fileWordOutline,
       'comparePdfs' => Mdi.magnify,
+      'qrGeneratorStudio' => Mdi.qrcode,
       'workflow' => Mdi.tuneVariant,
       _ => Mdi.filePdfBox,
     };
