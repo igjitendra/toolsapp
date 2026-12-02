@@ -37,7 +37,7 @@ jobs:
 
       - name: Analyze Flutter app
         working-directory: pro_csc_tools
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+        run: flutter analyze --no-fatal-infos
 
   build-apk:
     name: Build Release APK (Manual Trigger Only)
