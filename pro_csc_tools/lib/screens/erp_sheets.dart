@@ -852,7 +852,7 @@ Future<void> showWorkOrderDetailSheet(
                           itemCount: files.length,
                           itemBuilder: (_, i) => ListRow(
                             title: files[i].name,
-                            subtitle: formatBytes(files[i].size),
+                            subtitle: formatSize(files[i].size),
                             onTap: () => Navigator.pop(pCtx, files[i]),
                           ),
                         ),
