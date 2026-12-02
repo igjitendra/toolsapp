@@ -391,12 +391,13 @@ void main() {
     expect(crop![2], lessThan(0.95));
   });
 
-  test('tool catalog has 35 tools and workflow chains steps', () async {
-    expect(allTools.length, 35);
-    expect(allTools.map((t) => t.id).toSet().length, 35);
+  test('tool catalog has 36 tools and workflow chains steps', () async {
+    expect(allTools.length, 36);
+    expect(allTools.map((t) => t.id).toSet().length, 36);
     expect(toolById('passportPhoto')?.section, 0);
     expect(toolById('cscIdCardMaker')?.section, 0);
     expect(toolById('photoSignJoiner')?.section, 0);
+    expect(toolById('resumeBuilder')?.section, 0);
     expect(toolById('qrGeneratorStudio')?.section, 5);
 
     final stepsCatalog = workflowStepTools();
@@ -1064,6 +1065,37 @@ void main() {
     final decHoriz = img.decodeImage(horiz.bytes)!;
     expect(decHoriz.width, 450);
     expect(decHoriz.height, 230);
+  });
+
+  test('Resume Builder drafts and multi-template A4 PDF export work offline', () async {
+    expect(toolById('resumeBuilder'), isNotNull);
+    final tmp = Directory.systemTemp.createTempSync('resume_test_');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+
+    final doc = defaultResumeDocument(id: 'cust_ramesh').copyWith(
+      draftName: 'Ramesh Kumar CV',
+      photoBytes: _samplePng(w: 140, h: 170),
+      signatureBytes: _samplePng(w: 240, h: 80),
+    );
+    expect(doc.sections.length, 9);
+
+    saveResumeDraft(tmp, doc);
+    final drafts = listResumeDrafts(tmp);
+    expect(drafts.length, 1);
+    expect(drafts.first.draftName, 'Ramesh Kumar CV');
+    expect(drafts.first.photoBytes, isNotNull);
+    expect(drafts.first.signatureBytes, isNotNull);
+
+    for (final tpl in ResumeTemplateStyle.values) {
+      final pdfBytes = await buildResumePdfBytes(
+        doc.copyWith(style: doc.style.copyWith(template: tpl)),
+      );
+      expect(pdfBytes.length, greaterThan(1000));
+      expect(utf8.decode(pdfBytes.sublist(0, 5), allowMalformed: true), '%PDF-');
+    }
+
+    deleteResumeDraft(tmp, 'cust_ramesh');
+    expect(listResumeDrafts(tmp), isEmpty);
   });
 
   test('QR Studio payload builders, PNG, SVG, and Poster PDF exports work offline', () async {

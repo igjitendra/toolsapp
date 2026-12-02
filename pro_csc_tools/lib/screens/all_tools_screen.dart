@@ -60,6 +60,7 @@ class _AllToolsScreenState extends State<AllToolsScreen> {
     'metadata',
     'qrGeneratorStudio',
     'photoSignJoiner',
+    'resumeBuilder',
     'workflow',
   };
 

@@ -40,6 +40,7 @@ pro_csc_tools/
 │   │   ├── pure_ops.dart              # Pure-Dart PDF/Image/DOCX/QR/ZIP builders
 │   │   ├── passport_ops.dart          # Passport studio engine & 300 DPI sheet imposition
 │   │   ├── photo_sign_ops.dart        # Photo & Signature Joiner (exam presets, clean ink, border SDF, KB cap)
+│   │   ├── resume_ops.dart            # Resume & CV Builder (biodata sections, drafts, multi-page A4 vector PDF)
 │   │   ├── erp_models.dart            # Integer-paise CSC Shop ERP domain models & formatters
 │   │   ├── erp_receipt_pdf.dart       # Offline A4 / 80mm / 58mm PDF receipt + UPI QR builder
 │   │   ├── erp_store.dart             # Atomic JSON ERP repository (Work Orders, Khata, Cashbook, Rates, Portals)

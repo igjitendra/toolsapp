@@ -6,6 +6,9 @@ All notable changes to **ProCscTools** are documented in this file following [Ke
 
 ## [Unreleased]
 ### Added
+- **CSC Resume & CV Builder Studio (`resumeBuilder` — 36th Live Tool):**
+  - Added pure-Dart [`resume_ops.dart`](../pro_csc_tools/packages/pro_csc_core/lib/src/resume_ops.dart) (`ResumeDocument`, `defaultResumeDocument()` with 9 Indian job/govt biodata sections, custom sections & reorderable fields, `Classic Biodata / Modern Banner / Minimal ATS` templates, draft save/list/delete store, and multi-page A4 vector PDF builder `buildResumePdfBytes`) + unit test in `pro_csc_core_test.dart`.
+  - Built [`ResumeBuilderScreen`](../pro_csc_tools/lib/screens/resume_builder_screen.dart) with Dark Red accordion builder, Photo upload + Finger Signature Draw Pad, live A4 paper preview, customer draft manager, and top-level isolate PDF export to `CSC Resumes/`; wired into `backend.dart` (`allTools` = 36), `main.dart`, `kit.dart`, `all_tools_screen.dart`, and synced `FEATURES.md`, `NAVIGATION.md`, `ARCHITECTURE.md`, `PROJECT_STATUS.md`.
 - **Image to PDF Studio (`imagesToPdf` Upgrade):**
   - Added `ImagePdfItem`, `ImagePdfOrientation`, `ImagePdfMargin` (`0/10/20 mm`), and `buildImagesPdfFromItems` to [`pure_ops.dart`](../pro_csc_tools/packages/pro_csc_core/lib/src/pure_ops.dart) with white alpha-flattening, per-image `90°` rotation, quality control (`30–100%`), isolate compatibility, and unit tests in `pro_csc_core_test.dart`.
   - Built native ProCscTools [`ImagesToPdfScreen`](../pro_csc_tools/lib/screens/images_to_pdf_screen.dart) using Dark Red theme tokens (`GlowSurface` hero, `GroupCard`, `SegmentedPill`, `FilterChipPill`, `SmoothReveal`), live rotated thumbnail list with drag reorder, Gallery + Camera capture, Sort A→Z, Clear All confirmation, custom PDF filename, Preview & Save/Downloads/Share, wired in [`main.dart`](../pro_csc_tools/lib/main.dart).

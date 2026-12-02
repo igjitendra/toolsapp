@@ -681,6 +681,7 @@ class ToolArtTile extends StatelessWidget {
       'comparePdfs' => Mdi.magnify,
       'qrGeneratorStudio' => Mdi.qrcode,
       'photoSignJoiner' => Mdi.imageMultipleOutline,
+      'resumeBuilder' => Mdi.fileDocumentOutline,
       'workflow' => Mdi.tuneVariant,
       _ => Mdi.filePdfBox,
     };

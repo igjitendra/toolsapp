@@ -18,6 +18,7 @@ import 'screens/images_to_pdf_screen.dart';
 import 'screens/passport_photo_screen.dart';
 import 'screens/photo_sign_joiner_screen.dart';
 import 'screens/qr_studio_screen.dart';
+import 'screens/resume_builder_screen.dart';
 import 'screens/scanner_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/tool_screen.dart';
@@ -202,6 +203,18 @@ class _MainShell extends StatelessWidget {
       Navigator.of(context).push(
         _smoothSlideRoute(
           PhotoSignJoinerScreen(
+            appState: appState,
+            onOpenViewer: (p, n) => _openViewer(context, p, n),
+            onOpenFiles: () => appState.setTab(AppTab.files),
+          ),
+        ),
+      );
+      return;
+    }
+    if (id == 'resumeBuilder') {
+      Navigator.of(context).push(
+        _smoothSlideRoute(
+          ResumeBuilderScreen(
             appState: appState,
             onOpenViewer: (p, n) => _openViewer(context, p, n),
             onOpenFiles: () => appState.setTab(AppTab.files),

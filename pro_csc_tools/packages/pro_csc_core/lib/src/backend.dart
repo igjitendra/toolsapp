@@ -171,6 +171,7 @@ const Set<String> _excludedWorkflowIds = {
   'qrGeneratorStudio',
   'cscIdCardMaker',
   'photoSignJoiner',
+  'resumeBuilder',
 };
 
 List<ToolDef> workflowStepTools() =>
@@ -276,6 +277,17 @@ final List<ToolDef> allTools = [
     doing: 'Joining images',
     input: ToolInputKind.images,
     run: (_, __, ___) async => failUser('Open Photo & Sign Joiner from Tools.'),
+  ),
+  ToolDef(
+    id: 'resumeBuilder',
+    section: 0,
+    title: 'CSC Resume & CV Builder',
+    desc:
+        'Create Indian job & govt biodata resumes with passport photo, qualification tables, custom sections, signature pad & A4 PDF.',
+    cta: 'Build Resume PDF',
+    doing: 'Building resume PDF',
+    input: ToolInputKind.images,
+    run: (_, __, ___) async => failUser('Open Resume Builder from Tools.'),
   ),
   ToolDef(
     id: 'cscIdCardMaker',
