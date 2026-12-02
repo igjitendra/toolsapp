@@ -1,4 +1,4 @@
-name: Build ProCscTools Android APK
+name: ProCscTools CI & Manual Android APK
 
 on:
   push:
@@ -10,8 +10,39 @@ on:
   workflow_dispatch:
 
 jobs:
+  analyze-and-test:
+    name: Analyze & Test (Fast Check)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Analyze & test pure-Dart core
+        working-directory: pro_csc_tools/packages/pro_csc_core
+        run: |
+          dart pub get
+          dart analyze
+          dart test --reporter expanded
+
+      - name: Install Flutter packages
+        working-directory: pro_csc_tools
+        run: flutter pub get
+
+      - name: Analyze Flutter app
+        working-directory: pro_csc_tools
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
   build-apk:
-    name: Build Release APK (Android)
+    name: Build Release APK (Manual Trigger Only)
+    needs: analyze-and-test
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
 
     steps:
@@ -29,13 +60,6 @@ jobs:
         with:
           channel: stable
           cache: true
-
-      - name: Analyze & test pure-Dart core
-        working-directory: pro_csc_tools/packages/pro_csc_core
-        run: |
-          dart pub get
-          dart analyze
-          dart test --reporter expanded
 
       - name: Generate Android & platform runner files
         working-directory: pro_csc_tools
@@ -168,11 +192,6 @@ jobs:
         run: |
           flutter pub get
           dart run flutter_launcher_icons
-
-      - name: Analyze Flutter app (non-blocking warnings)
-        working-directory: pro_csc_tools
-        continue-on-error: true
-        run: flutter analyze --no-fatal-infos
 
       - name: Build Android Release APK
         working-directory: pro_csc_tools

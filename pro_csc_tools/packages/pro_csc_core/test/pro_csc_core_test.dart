@@ -329,6 +329,35 @@ void main() {
     final pdfBytes = await imagesToPdfBytes([NamedBytes('photo.png', _samplePng())]);
     expect(utf8.decode(pdfBytes.sublist(0, 4)), '%PDF');
 
+    var reportedProgress = 0;
+    final hqBytes = await buildImagesPdfFromItems(
+      [
+        ImagePdfItem(name: 'a.png', bytes: _samplePng(w: 220, h: 140), quarterTurns: 1),
+        ImagePdfItem(name: 'b.png', bytes: _samplePng(w: 220, h: 140)),
+      ],
+      pageSize: 'A4',
+      orientation: ImagePdfOrientation.portrait,
+      margin: ImagePdfMargin.wide,
+      quality: 95,
+      onProgress: (done, total) {
+        expect(total, 2);
+        reportedProgress = done;
+      },
+    );
+    final lqBytes = await buildImagesPdfFromItems(
+      [
+        ImagePdfItem(name: 'a.png', bytes: _samplePng(w: 220, h: 140), quarterTurns: 1),
+        ImagePdfItem(name: 'b.png', bytes: _samplePng(w: 220, h: 140)),
+      ],
+      pageSize: 'A4',
+      orientation: ImagePdfOrientation.portrait,
+      margin: ImagePdfMargin.none,
+      quality: 35,
+    );
+    expect(reportedProgress, 2);
+    expect(utf8.decode(hqBytes.sublist(0, 4)), '%PDF');
+    expect(lqBytes.length, lessThan(hqBytes.length));
+
     final qrPdf = await buildQrPdfBytes(data: 'https://example.com', title: 'Test QR');
     expect(utf8.decode(qrPdf.sublist(0, 4)), '%PDF');
 
@@ -362,16 +391,18 @@ void main() {
     expect(crop![2], lessThan(0.95));
   });
 
-  test('tool catalog has 34 tools and workflow chains steps', () async {
-    expect(allTools.length, 34);
-    expect(allTools.map((t) => t.id).toSet().length, 34);
+  test('tool catalog has 35 tools and workflow chains steps', () async {
+    expect(allTools.length, 35);
+    expect(allTools.map((t) => t.id).toSet().length, 35);
     expect(toolById('passportPhoto')?.section, 0);
     expect(toolById('cscIdCardMaker')?.section, 0);
+    expect(toolById('photoSignJoiner')?.section, 0);
     expect(toolById('qrGeneratorStudio')?.section, 5);
 
     final stepsCatalog = workflowStepTools();
     expect(stepsCatalog.map((t) => t.id), isNot(contains('passportPhoto')));
     expect(stepsCatalog.map((t) => t.id), isNot(contains('cscIdCardMaker')));
+    expect(stepsCatalog.map((t) => t.id), isNot(contains('photoSignJoiner')));
     expect(stepsCatalog.map((t) => t.id), isNot(contains('scan')));
     expect(stepsCatalog.map((t) => t.id), isNot(contains('qrGeneratorStudio')));
     expect(stepsCatalog.map((t) => t.id), isNot(contains('workflow')));

@@ -6,6 +6,11 @@ All notable changes to **ProCscTools** are documented in this file following [Ke
 
 ## [Unreleased]
 ### Added
+- **Image to PDF Studio (`imagesToPdf` Upgrade):**
+  - Added `ImagePdfItem`, `ImagePdfOrientation`, `ImagePdfMargin` (`0/10/20 mm`), and `buildImagesPdfFromItems` to [`pure_ops.dart`](../pro_csc_tools/packages/pro_csc_core/lib/src/pure_ops.dart) with white alpha-flattening, per-image `90°` rotation, quality control (`30–100%`), isolate compatibility, and unit tests in `pro_csc_core_test.dart`.
+  - Built native ProCscTools [`ImagesToPdfScreen`](../pro_csc_tools/lib/screens/images_to_pdf_screen.dart) using Dark Red theme tokens (`GlowSurface` hero, `GroupCard`, `SegmentedPill`, `FilterChipPill`, `SmoothReveal`), live rotated thumbnail list with drag reorder, Gallery + Camera capture, Sort A→Z, Clear All confirmation, custom PDF filename, Preview & Save/Downloads/Share, wired in [`main.dart`](../pro_csc_tools/lib/main.dart).
+- **CI Workflow Optimization ([`.github/workflows/build-apk.yml`](../.github/workflows/build-apk.yml)):**
+  - Updated GitHub Actions so `push` to `main` runs **only fast `dart analyze`, `dart test`, and `flutter analyze`**, while Android Release APK builds run **exclusively on manual `workflow_dispatch` triggers**.
 - **Photo & Signature Joiner Studio (`photoSignJoiner` — 35th Live Tool):**
   - Added pure-Dart [`photo_sign_ops.dart`](../pro_csc_tools/packages/pro_csc_core/lib/src/photo_sign_ops.dart) (`examJoinPresets` with 14+ Bank/UPSC/DSSSB/UPSSSC OTR/MPPEB/print sizes, interactive normalized crop/90° rotate, adaptive `cleanSignatureBackground`, vertical & side-by-side layouts, dashed/dotted/solid rounded borders, optional Name+DOP strip, PNG/JPG target KB compression) + unit test in `pro_csc_core_test.dart`.
   - Built [`PhotoSignJoinerScreen`](../pro_csc_tools/lib/screens/photo_sign_joiner_screen.dart) with Dark Red theme, 60fps WYSIWYG preview, finger-draw signature pad, interactive crop dialog, and top-level isolate export; wired into `backend.dart` (`allTools` = 35), `main.dart`, `kit.dart`, `all_tools_screen.dart`, and synced `FEATURES.md`, `NAVIGATION.md`, `ARCHITECTURE.md`, `PROJECT_STATUS.md`.

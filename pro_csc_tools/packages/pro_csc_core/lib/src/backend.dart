@@ -879,8 +879,8 @@ final List<ToolDef> allTools = [
     id: 'imagesToPdf',
     section: 5,
     title: 'Images to PDF',
-    desc: 'Turn JPG, PNG, WebP or BMP photos into one clean, ordered PDF document.',
-    cta: 'Create PDF',
+    desc: 'Convert & reorder JPG, PNG, WebP or BMP photos into a custom-sized, compressed PDF.',
+    cta: 'Open Studio',
     doing: 'Building PDF',
     input: ToolInputKind.images,
     minInputs: 1,
@@ -891,18 +891,40 @@ final List<ToolDef> allTools = [
         [('fit', 'Fit image'), for (final k in standardPageSizes.keys) (k, k)],
         'A4',
       ),
+      const SegOpt(
+        'orientation',
+        'Orientation',
+        [('auto', 'Auto'), ('portrait', 'Portrait'), ('landscape', 'Landscape')],
+        'auto',
+      ),
       const ToggleOpt('margin', 'Add white page margins', true),
     ],
-    run: (_, files, o) async => [
-      ToolOutput(
-        'images',
-        await imagesToPdfBytes(
-          files,
-          pageSize: o.str('pageSize', 'A4'),
-          margin: o.flag('margin', true),
+    run: (_, files, o) async {
+      final rawMargin = o['margin'];
+      final marginMode = switch (rawMargin) {
+        'none' || false => ImagePdfMargin.none,
+        'wide' => ImagePdfMargin.wide,
+        _ => ImagePdfMargin.normal,
+      };
+      final orient = switch (o.str('orientation', 'auto')) {
+        'portrait' => ImagePdfOrientation.portrait,
+        'landscape' => ImagePdfOrientation.landscape,
+        _ => ImagePdfOrientation.auto,
+      };
+      final q = int.tryParse(o.str('quality', '85')) ?? 85;
+      return [
+        ToolOutput(
+          'images',
+          await imagesToPdfBytes(
+            files,
+            pageSize: o.str('pageSize', 'A4'),
+            marginMode: marginMode,
+            orientation: orient,
+            quality: q,
+          ),
         ),
-      ),
-    ],
+      ];
+    },
   ),
   ToolDef(
     id: 'pdfToImages',

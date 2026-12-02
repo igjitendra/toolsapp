@@ -29,21 +29,64 @@ Uint8List zipNamedFiles(List<NamedBytes> files) {
   return Uint8List.fromList(ZipEncoder().encode(archive));
 }
 
-/// Builds a multi-page PDF from raw image files (`JPG`, `PNG`, `WebP`, `BMP`).
-Future<Uint8List> imagesToPdfBytes(
-  List<NamedBytes> images, {
-  String pageSize = 'fit',
-  bool margin = true,
+enum ImagePdfOrientation { auto, portrait, landscape }
+
+enum ImagePdfMargin {
+  none(0.0),
+  normal(28.35), // 10 mm
+  wide(56.70); // 20 mm
+
+  final double points;
+  const ImagePdfMargin(this.points);
+}
+
+class ImagePdfItem {
+  final String name;
+  final Uint8List bytes;
+  final int quarterTurns;
+
+  const ImagePdfItem({
+    required this.name,
+    required this.bytes,
+    this.quarterTurns = 0,
+  });
+}
+
+img.Image _flattenTransparentWhite(img.Image src) {
+  if (src.numChannels < 4) return src;
+  final bg = img.Image(width: src.width, height: src.height, numChannels: 3);
+  img.fill(bg, color: img.ColorRgb8(255, 255, 255));
+  img.compositeImage(bg, src);
+  return bg;
+}
+
+/// Builds a multi-page PDF from ordered/rotated image items with exact page size,
+/// orientation, 3-tier margins (`0/10/20 mm`), JPEG quality (`30..100`), and progress.
+Future<Uint8List> buildImagesPdfFromItems(
+  List<ImagePdfItem> items, {
+  String pageSize = 'A4',
+  ImagePdfOrientation orientation = ImagePdfOrientation.auto,
+  ImagePdfMargin margin = ImagePdfMargin.normal,
+  int quality = 85,
+  void Function(int done, int total)? onProgress,
 }) async {
-  if (images.isEmpty) failUser('Choose at least one image.');
+  if (items.isEmpty) failUser('Choose at least one image.');
+  final clampedQuality = quality.clamp(30, 100).toInt();
   final doc = pw.Document();
-  final pad = margin ? 24.0 : 0.0;
-  for (final item in images) {
+  final pad = pageSize == 'fit' ? 0.0 : margin.points;
+
+  for (var i = 0; i < items.length; i++) {
+    final item = items[i];
     var decoded = img.decodeImage(item.bytes);
     if (decoded == null || decoded.width <= 0 || decoded.height <= 0) {
       failUser('Could not decode "${item.name}". Use PNG, JPEG, WebP or BMP.');
     }
     decoded = img.bakeOrientation(decoded);
+    final turns = ((item.quarterTurns % 4) + 4) % 4;
+    if (turns != 0) {
+      decoded = img.copyRotate(decoded, angle: turns * 90);
+    }
+    decoded = _flattenTransparentWhite(decoded);
     const maxEdge = 2400;
     final longest = math.max(decoded.width, decoded.height);
     if (longest > maxEdge) {
@@ -54,7 +97,7 @@ Future<Uint8List> imagesToPdfBytes(
         height: math.max(1, (decoded.height * scale).round()),
       );
     }
-    final jpg = Uint8List.fromList(img.encodeJpg(decoded, quality: 92));
+    final jpg = Uint8List.fromList(img.encodeJpg(decoded, quality: clampedQuality));
     final pdfImg = pw.MemoryImage(jpg);
     final w = decoded.width.toDouble();
     final h = decoded.height.toDouble();
@@ -65,21 +108,44 @@ Future<Uint8List> imagesToPdfBytes(
       format = PdfPageFormat(fitW, fitW * h / math.max(1.0, w));
     } else {
       final (a, b) = standardPageSizes[pageSize] ?? a4Size;
-      format = w > h ? PdfPageFormat(b, a) : PdfPageFormat(a, b);
+      final useLandscape = switch (orientation) {
+        ImagePdfOrientation.auto => w > h,
+        ImagePdfOrientation.portrait => false,
+        ImagePdfOrientation.landscape => true,
+      };
+      format = useLandscape ? PdfPageFormat(b, a) : PdfPageFormat(a, b);
     }
 
     doc.addPage(
       pw.Page(
         pageFormat: format,
-        margin: pw.EdgeInsets.all(pageSize == 'fit' ? 0 : pad),
+        margin: pw.EdgeInsets.all(pad),
         build: (_) => pw.Center(
           child: pw.Image(pdfImg, fit: pw.BoxFit.contain),
         ),
       ),
     );
+    onProgress?.call(i + 1, items.length);
   }
   return Uint8List.fromList(await doc.save());
 }
+
+/// Builds a multi-page PDF from raw image files (`JPG`, `PNG`, `WebP`, `BMP`).
+Future<Uint8List> imagesToPdfBytes(
+  List<NamedBytes> images, {
+  String pageSize = 'fit',
+  bool margin = true,
+  ImagePdfMargin? marginMode,
+  ImagePdfOrientation orientation = ImagePdfOrientation.auto,
+  int quality = 92,
+}) =>
+    buildImagesPdfFromItems(
+      images.map((e) => ImagePdfItem(name: e.name, bytes: e.bytes)).toList(),
+      pageSize: pageSize,
+      orientation: orientation,
+      margin: marginMode ?? (margin ? ImagePdfMargin.normal : ImagePdfMargin.none),
+      quality: quality,
+    );
 
 /// Generates a clean PDF containing one or more QR codes with labels.
 Future<Uint8List> buildQrPdfBytes({

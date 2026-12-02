@@ -10,7 +10,7 @@
 
 | # | Category | Live (`v3.0.0`) | Planned (`v3.1–v4.0`) | Total Target |
 |---|---|---|---|---|
-| 0 | **Capture & ID Photo Studio** | 3 | 6 | 9 |
+| 0 | **Capture & ID Photo Studio** | 4 | 6 | 10 |
 | 1 | **Combine & Split PDF** | 8 | 4 | 12 |
 | 2 | **Arrange & Clean PDF Pages** | 6 | 4 | 10 |
 | 3 | **Fill, Stamp & Sign PDF** | 6 | 4 | 10 |
@@ -22,11 +22,11 @@
 | 9 | **Govt Form & Portal Helpers** | 0 | 8 | 8 |
 | 10 | **Calculators & Indian Converters** | 0 | 10 | 10 |
 | 11 | **Templates, Makers & Shop Utilities** | 0 | 6 | 6 |
-| — | **TOTAL** | **34** | **75** | **109** |
+| — | **TOTAL** | **35** | **75** | **110** |
 
 ---
 
-## Category 0–6: Current Live 34 Tools (`v3.0+` Verified)
+## Category 0–6: Current Live 35 Tools (`v3.0+` Verified)
 
 *(Exact `id` and `section` match `pro_csc_tools/packages/pro_csc_core/lib/src/backend.dart`.)*
 
@@ -60,7 +60,7 @@
 | 4 | `ocr` | OCR Scanned PDF | `pdf` | ML Kit Text Recognition (Android) / Tesseract | **Live (`v3.0`)** |
 | 4 | `unlock` | Remove Password | `pdf` | PDFBox decryption / pdfrx | **Live (`v3.0`)** |
 | 4 | `password` | Set Password | `pdf` | PDFBox AES-256 encryption / qpdf | **Live (`v3.0`)** |
-| 5 | `imagesToPdf` | Images to PDF | `images` | Pure-Dart `pdf` + `image` | **Live (`v3.0`)** |
+| 5 | `imagesToPdf` | Images to PDF | `images` | `ImagesToPdfScreen` + `buildImagesPdfFromItems` (thumbnails, 90° rotate, sort, A4/Fit/Letter/A5/Legal, Auto/Portrait/Landscape, 0/10/20mm margin, 30–100% quality) | **Live (`v3.0+`)** |
 | 5 | `pdfToImages` | PDF to Images | `pdf` | `pdfrx` high-DPI JPG/PNG | **Live (`v3.0`)** |
 | 5 | `pdfToText` | PDF to Text / Markdown | `pdf` | PDFBox / `pdfrx` text extraction | **Live (`v3.0`)** |
 | 5 | `pdfToDocx` | PDF to Word (.docx) | `pdf` | Pure-Dart OOXML `.docx` builder | **Live (`v3.0`)** |
