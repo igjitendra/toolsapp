@@ -153,11 +153,11 @@ Future<void> shareWhatsAppOrText(
     final waUrl =
         'https://wa.me/$normalized?text=${Uri.encodeComponent(message)}';
     try {
-      await PlatformShare.openUrl(waUrl);
+      await PlatformFiles.openUrl(waUrl);
       return;
     } catch (_) {}
   }
-  await PlatformShare.shareText(message);
+  await PlatformFiles.shareText(message);
 }
 
 Future<void> generateAndOpenReceiptPdf(
@@ -191,7 +191,7 @@ Future<void> generateAndOpenReceiptPdf(
     if (!context.mounted) return;
     final name = outFile.path.split(Platform.pathSeparator).last;
     if (shareDirectly) {
-      await PlatformShare.shareFile(outFile.path, title: invoice.receiptNo);
+      await PlatformFiles.shareFile(outFile.path, title: invoice.receiptNo);
     } else {
       onOpenViewer(outFile.path, name);
     }
@@ -852,7 +852,7 @@ Future<void> showWorkOrderDetailSheet(
                           itemCount: files.length,
                           itemBuilder: (_, i) => ListRow(
                             title: files[i].name,
-                            subtitle: files[i].folderName ?? 'Root',
+                            subtitle: formatBytes(files[i].size),
                             onTap: () => Navigator.pop(pCtx, files[i]),
                           ),
                         ),

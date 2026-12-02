@@ -974,7 +974,7 @@ class _ErpScreenState extends State<ErpScreen> {
                   onPressed: () => erp.toggleBookmarkPin(b.id),
                 ),
                 chevron: true,
-                onTap: () => PlatformShare.openUrl(b.url),
+                onTap: () => PlatformFiles.openUrl(b.url),
               ),
           ],
         ),
