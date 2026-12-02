@@ -37,7 +37,15 @@ jobs:
 
       - name: Analyze Flutter app (fail on errors)
         working-directory: pro_csc_tools
-        run: dart analyze --no-fatal-warnings --no-fatal-infos
+        run: |
+          set +e
+          flutter analyze --no-fatal-infos > analyze.log 2>&1
+          cat analyze.log
+          if grep -Eq "^\s*error\s+[•-]" analyze.log; then
+            echo "Flutter analyzer reported compile error(s)."
+            exit 1
+          fi
+          rm -f analyze.log
 
   build-apk:
     name: Build Release APK (Manual Trigger Only)
