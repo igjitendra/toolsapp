@@ -360,7 +360,7 @@ class _IdCardStudioScreenState extends State<IdCardStudioScreen>
     final c = PaletteScope.of(context);
     final data = _currentData();
     final qrPayload = buildIdCardQrPayload(data);
-    final qrMatrix = buildQrMatrix(qrPayload, errLevel: QrErrLevel.h);
+    final qrMatrix = buildQrMatrix(qrPayload, QrErrLevel.h);
     final bars = encodeCode128B(data.idNumber);
     final portrait = _orientation == IdCardOrientation.portrait;
     final logicalW = portrait ? 228.0 : 344.0;

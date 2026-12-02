@@ -26,7 +26,7 @@ class _JoinWorkerArgs {
 JoinedPhotoSignResult _runJoinIsolate(_JoinWorkerArgs args) =>
     joinPhotoAndSignatureBytes(
       photoBytes: args.photoBytes,
-      signatureBytes: args.signatureBytes,
+      signatureBytes: args.signBytes,
       opts: args.opts,
     );
 
@@ -386,9 +386,13 @@ class _PhotoSignJoinerScreenState extends State<PhotoSignJoinerScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: SegmentedPill(
-            options: const ['1. Photo & Sign', '2. Style & Split', '3. Size & Save'],
-            index: _tab,
+          child: SegmentedPill<int>(
+            items: const [
+              (0, '1. Photo & Sign'),
+              (1, '2. Style & Split'),
+              (2, '3. Size & Save'),
+            ],
+            value: _tab,
             onChanged: (i) => setState(() => _tab = i),
           ),
         ),
