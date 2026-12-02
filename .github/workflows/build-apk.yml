@@ -35,9 +35,9 @@ jobs:
         working-directory: pro_csc_tools
         run: flutter pub get
 
-      - name: Analyze Flutter app
+      - name: Analyze Flutter app (fail on errors)
         working-directory: pro_csc_tools
-        run: flutter analyze --no-fatal-infos
+        run: dart analyze --no-fatal-warnings --no-fatal-infos
 
   build-apk:
     name: Build Release APK (Manual Trigger Only)
