@@ -51,6 +51,7 @@ class _AllToolsScreenState extends State<AllToolsScreen> {
   bool _listView = false;
 
   static const _editorIds = {
+    'cscIdCardMaker',
     'organize',
     'crop',
     'fillSign',
@@ -58,6 +59,7 @@ class _AllToolsScreenState extends State<AllToolsScreen> {
     'watermark',
     'metadata',
     'qrGeneratorStudio',
+    'photoSignJoiner',
     'workflow',
   };
 

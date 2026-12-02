@@ -362,14 +362,16 @@ void main() {
     expect(crop![2], lessThan(0.95));
   });
 
-  test('tool catalog has 33 tools and workflow chains steps', () async {
-    expect(allTools.length, 33);
-    expect(allTools.map((t) => t.id).toSet().length, 33);
+  test('tool catalog has 34 tools and workflow chains steps', () async {
+    expect(allTools.length, 34);
+    expect(allTools.map((t) => t.id).toSet().length, 34);
     expect(toolById('passportPhoto')?.section, 0);
+    expect(toolById('cscIdCardMaker')?.section, 0);
     expect(toolById('qrGeneratorStudio')?.section, 5);
 
     final stepsCatalog = workflowStepTools();
     expect(stepsCatalog.map((t) => t.id), isNot(contains('passportPhoto')));
+    expect(stepsCatalog.map((t) => t.id), isNot(contains('cscIdCardMaker')));
     expect(stepsCatalog.map((t) => t.id), isNot(contains('scan')));
     expect(stepsCatalog.map((t) => t.id), isNot(contains('qrGeneratorStudio')));
     expect(stepsCatalog.map((t) => t.id), isNot(contains('workflow')));
@@ -980,6 +982,59 @@ void main() {
     }
   });
 
+  test('Photo & Signature Joiner handles presets, borders, clean sign & KB target', () {
+    expect(examJoinPresets.length, 14);
+    expect(toolById('photoSignJoiner'), isNotNull);
+
+    final photo = _samplePng(w: 220, h: 280);
+    final sign = _samplePng(w: 300, h: 100);
+
+    // 1. Default Vertical Standard 295x360 PNG with solid border + Name/DOP
+    final vertical = joinPhotoAndSignatureBytes(
+      photoBytes: photo,
+      signatureBytes: sign,
+      opts: const PhotoSignOptions(
+        width: 295,
+        height: 360,
+        signSharePct: 40,
+        borderStyle: JoinBorderStyle.solid,
+        borderWidth: 3,
+        borderRadiusPx: 12,
+        whitenSignature: true,
+        showNameDop: true,
+        personName: 'Ramesh',
+        dopText: '02/12/2026',
+      ),
+    );
+    expect(vertical.width, 295);
+    expect(vertical.height, 360);
+    expect(vertical.ext, 'png');
+    final decVertical = img.decodeImage(vertical.bytes)!;
+    expect(decVertical.width, 295);
+    expect(decVertical.height, 360);
+
+    // 2. Side-by-Side Dashed Border JPG capped <= 20 KB
+    final horiz = joinPhotoAndSignatureBytes(
+      photoBytes: photo,
+      signatureBytes: sign,
+      opts: const PhotoSignOptions(
+        width: 450,
+        height: 230,
+        sideBySide: true,
+        signSharePct: 35,
+        borderStyle: JoinBorderStyle.dashed,
+        borderWidth: 4,
+        format: JoinOutputFormat.jpg,
+        maxKb: 20,
+      ),
+    );
+    expect(horiz.ext, 'jpg');
+    expect(horiz.bytes.length, lessThanOrEqualTo(20 * 1024));
+    final decHoriz = img.decodeImage(horiz.bytes)!;
+    expect(decHoriz.width, 450);
+    expect(decHoriz.height, 230);
+  });
+
   test('QR Studio payload builders, PNG, SVG, and Poster PDF exports work offline', () async {
     expect(buildUrlQrPayload('procsctools.in'), 'https://procsctools.in');
     expect(() => buildUrlQrPayload('   '), throwsA(isA<UserError>()));
@@ -1041,6 +1096,65 @@ void main() {
 
     final posterPdf = await buildQrPosterPdfBytes(upi, cfg);
     expect(utf8.decode(posterPdf.sublist(0, 5), allowMalformed: true), '%PDF-');
+  });
+
+  test('CSC ID Card Maker Code128, QR, Signature, PNG and CR-80/A4 PDFs work offline', () async {
+    expect(() => validateIdCardData(const IdCardData(fullName: '')), throwsA(isA<UserError>()));
+    expect(() => validateIdCardData(const IdCardData(idNumber: '')), throwsA(isA<UserError>()));
+
+    final bars = encodeCode128B('CSC789012');
+    // Start B (11) + 9 chars (99) + Checksum (11) + Stop (13) = 134 modules
+    expect(bars.length, 134);
+    expect(bars.first, isTrue);
+    expect(bars.last, isTrue);
+
+    final sigPng = renderSignaturePngBytes([
+      const [SignaturePoint(0.1, 0.7), SignaturePoint(0.4, 0.3), SignaturePoint(0.8, 0.6)],
+    ]);
+    final sigImg = img.decodePng(sigPng);
+    expect(sigImg, isNotNull);
+    expect(sigImg!.width, 360);
+
+    final cardData = IdCardData(
+      fullName: 'Rajesh Kumar',
+      idNumber: 'CSC789012',
+      centerName: 'Digital India Center',
+      mobile: '9876543210',
+      email: 'vle@digitalseva.in',
+      template: IdCardTemplateId.govtGold,
+      orientation: IdCardOrientation.landscape,
+      photoBytes: _samplePng(w: 160, h: 160),
+      signatureBytes: sigPng,
+    );
+
+    final qrPayload = buildIdCardQrPayload(cardData);
+    expect(qrPayload, contains('"id":"CSC789012"'));
+
+    final frontPng = renderIdCardFacePngBytes(cardData, isBack: false);
+    final backPng = renderIdCardFacePngBytes(cardData, isBack: true);
+    final decodedFront = img.decodePng(frontPng);
+    final decodedBack = img.decodePng(backPng);
+    expect(decodedFront!.width, 1016);
+    expect(decodedFront.height, 638);
+    expect(decodedBack!.width, 1016);
+    expect(decodedBack.height, 638);
+
+    final portraitPng = renderIdCardFacePngBytes(
+      cardData.copyWith(orientation: IdCardOrientation.portrait),
+      isBack: false,
+    );
+    final decodedPortrait = img.decodePng(portraitPng);
+    expect(decodedPortrait!.width, 638);
+    expect(decodedPortrait.height, 1016);
+
+    final cr80Pdf = await buildIdCardPdfBytes(cardData, a4PrintSheet: false);
+    expect(utf8.decode(cr80Pdf.sublist(0, 5), allowMalformed: true), '%PDF-');
+
+    final a4Pdf = await buildIdCardPdfBytes(
+      cardData.copyWith(template: IdCardTemplateId.obsidianPremium),
+      a4PrintSheet: true,
+    );
+    expect(utf8.decode(a4Pdf.sublist(0, 5), allowMalformed: true), '%PDF-');
   });
 }
 

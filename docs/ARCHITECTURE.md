@@ -39,6 +39,7 @@ pro_csc_tools/
 │   │   ├── backend.dart               # PdfBackend interface + 32-tool ToolDef catalog
 │   │   ├── pure_ops.dart              # Pure-Dart PDF/Image/DOCX/QR/ZIP builders
 │   │   ├── passport_ops.dart          # Passport studio engine & 300 DPI sheet imposition
+│   │   ├── photo_sign_ops.dart        # Photo & Signature Joiner (exam presets, clean ink, border SDF, KB cap)
 │   │   ├── erp_models.dart            # Integer-paise CSC Shop ERP domain models & formatters
 │   │   ├── erp_receipt_pdf.dart       # Offline A4 / 80mm / 58mm PDF receipt + UPI QR builder
 │   │   ├── erp_store.dart             # Atomic JSON ERP repository (Work Orders, Khata, Cashbook, Rates, Portals)
@@ -57,8 +58,8 @@ pro_csc_tools/
 │   │   ├── pdfrx_backend.dart         # PdfBackend impl: routes Android→NativeAndroid, else PDFium/Dart
 │   │   └── platform_services.dart     # File pickers, share, SAF export, OCR/Encrypt, Drive OAuth
 │   └── screens/                       # Home, ErpScreen + ErpSheets, AllTools, ToolScreen, PageEditors,
-│                                      # Scanner, Review, ScanEditors, PassportPhotoScreen, Files, Viewer,
-│                                      # Onboarding, Consent, Settings
+│                                      # Scanner, Review, ScanEditors, PassportPhotoScreen, PhotoSignJoinerScreen,
+│                                      # IdCardStudioScreen, QrStudioScreen, Files, Viewer, Onboarding, Consent, Settings
 ```
 └── android_native/
     ├── proguard-rules.pro             # R8 keep rules for OpenCV, PDFBox, ML Kit

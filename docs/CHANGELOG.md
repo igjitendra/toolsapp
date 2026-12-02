@@ -6,6 +6,13 @@ All notable changes to **ProCscTools** are documented in this file following [Ke
 
 ## [Unreleased]
 ### Added
+- **Photo & Signature Joiner Studio (`photoSignJoiner` — 35th Live Tool):**
+  - Added pure-Dart [`photo_sign_ops.dart`](../pro_csc_tools/packages/pro_csc_core/lib/src/photo_sign_ops.dart) (`examJoinPresets` with 14+ Bank/UPSC/DSSSB/UPSSSC OTR/MPPEB/print sizes, interactive normalized crop/90° rotate, adaptive `cleanSignatureBackground`, vertical & side-by-side layouts, dashed/dotted/solid rounded borders, optional Name+DOP strip, PNG/JPG target KB compression) + unit test in `pro_csc_core_test.dart`.
+  - Built [`PhotoSignJoinerScreen`](../pro_csc_tools/lib/screens/photo_sign_joiner_screen.dart) with Dark Red theme, 60fps WYSIWYG preview, finger-draw signature pad, interactive crop dialog, and top-level isolate export; wired into `backend.dart` (`allTools` = 35), `main.dart`, `kit.dart`, `all_tools_screen.dart`, and synced `FEATURES.md`, `NAVIGATION.md`, `ARCHITECTURE.md`, `PROJECT_STATUS.md`.
+- **CSC ID Card Maker Studio (`cscIdCardMaker` — 34th Live Tool):**
+  - Added pure-Dart [`id_card_ops.dart`](../pro_csc_tools/packages/pro_csc_core/lib/src/id_card_ops.dart) (`IdCardData`, 7 card templates including Blue, Saffron, Green, Govt., Modern, Premium & Crimson, ISO/IEC 15417 `encodeCode128B`, `buildIdCardQrPayload`, `renderSignaturePngBytes`, 300-DPI `renderIdCardFacePngBytes`, and `buildIdCardPdfBytes` for exact CR-80 `86×54mm`/`54×86mm` 2-page PDFs & A4 Print Sheet PDFs) + unit tests in `pro_csc_core_test.dart`.
+  - Built [`IdCardStudioScreen`](../pro_csc_tools/lib/screens/id_card_studio_screen.dart) matching `procsctools.in/tools/csc-id-card-maker/` in ProCscTools' Dark Red UI with interactive 3D Front/Back Flip preview, Landscape/Portrait CR-80 toggle, interactive touch Signature Drawing Pad (`Undo`/`Clear`/`Upload`), Photo picker, Shop Profile auto-fill, high-res `PNG (Front/Back)`, `PDF (Both)`, `A4 Print Sheet` PDF, Downloads export & System Share.
+  - Wired `cscIdCardMaker` into `backend.dart` (`allTools` = 34, `_excludedWorkflowIds`), `main.dart`, `kit.dart` (`ToolArtTile`), `all_tools_screen.dart`, and synced `FEATURES.md`, `DOMAIN_RULES.md`, `NAVIGATION.md`, `PROJECT_STATUS.md`.
 - **QR & UPI Code Generator Studio (`qrGeneratorStudio` — 33rd Live Tool):**
   - Added pure-Dart [`qr_ops.dart`](../pro_csc_tools/packages/pro_csc_core/lib/src/qr_ops.dart) (`buildUrlQrPayload`, integer-paise `buildUpiQrPayload` / `parseQrAmountPaise`, `buildWifiQrPayload`, `buildVcardQrPayload`, `buildPlainTextQrPayload`, `buildQrMatrix`, `renderQrPngBytes`, vector `buildQrSvg`, and A4 `buildQrPosterPdfBytes`) + unit tests in `pro_csc_core_test.dart`.
   - Built [`QrStudioScreen`](../pro_csc_tools/lib/screens/qr_studio_screen.dart) matching `procsctools.in/tools/qr-code-generator/` in ProCscTools' Dark Red palette with live preview, 5 modes (`URL`, `UPI Pay`, `WiFi`, `vCard`, `Text`), 6 color swatches + custom HSV/Hex color picker, Center Logo badges (`None`, `CSC`, `UPI`, `Pick Image`) with automatic ECC `H (30%)` lock, Shop Standee Poster Frame, `240–1200px` resolution slider, `PNG`/`SVG`/`A4 Poster PDF`/System Share/Clipboard Copy exports, and direct **Stamp on PDF** (`qrPdf`) handoff.
@@ -24,6 +31,7 @@ All notable changes to **ProCscTools** are documented in this file following [Ke
 - Created [`docs/TOOL_AUDIT_AND_ANIMATION_LOG.md`](TOOL_AUDIT_AND_ANIMATION_LOG.md) completing the full `32 / 32` 1-by-1 tool audit (`scan` through `workflow`).
 
 ### Fixed
+- Replaced undefined `formatBytes` call with `formatSize` in [`erp_sheets.dart`](../pro_csc_tools/lib/screens/erp_sheets.dart#L855).
 - Hardened Android/iOS photo selection in `PlatformFiles.pickImages` (`platform_services.dart`) with `XFile`/`PlatformFile` temp-file materialization (`_materializeXFile`), automatic fallback to `FilePicker` (`pickImageFiles`) if `ImagePicker` throws, scrollable empty state with explicit **Browse Device Files** button, and visible error SnackBars/status text in `PassportPhotoScreen`.
 - Fixed silent picker exceptions in `ToolScreen` (`_pickFromDevice` / `_pickFromAppFiles`) and `ScannerScreen` (`_captureCamera` / `_importPhotos`), and added `PopScope` in `ScannerScreen` so system Back prompts before discarding dirty scan pages.
 - Audited and fixed `merge` and `alternate` (`tool_screen.dart`, `NativePdfEngine.kt`, `pdfrx_backend.dart`): added smooth drag-to-reorder (`ReorderableListView`) with order numbers and draft autosave, silent empty-password unlock for owner-locked PDFs, password retry loop, missing-file validation, and empty/0-page PDF guards.
@@ -53,6 +61,7 @@ All notable changes to **ProCscTools** are documented in this file following [Ke
 - **Dark Red Theme & Icon Overhaul:** Replaced all dark orange / tangerine (`#FF5C34` / `#FF6A45`) palette tokens and icons with Dark Red (`#B91C1C` light, `#DC2626` dark, `#2B0B10` deep wine panel) across `theme.dart`, `kit.dart`, `main.dart`, Settings, Home, Tool tiles, Onboarding, Scanner, Passport Studio, and launcher adaptive background (`#991B1B`).
 
 ### Fixed
+- Replaced undefined `formatBytes` call with `formatSize` in [`erp_sheets.dart`](../pro_csc_tools/lib/screens/erp_sheets.dart#L855).
 - Added explicit `.toInt()` after `.clamp()` calls in `passport_ops.dart` and `passport_photo_screen.dart` for strict Dart static typing.
 - Updated 7-photo mixed-slot passport layout test in `pro_csc_core_test.dart` to use A4 (`printPapers[2]`) matching actual `4×6` 6-slot sheet capacity.
 - Disabled crashing `lintVital` release Gradle tasks for `camera_android_camerax` and configured `libc++_shared.so` legacy jniLibs packaging in `.github/workflows/build-apk.yml`.

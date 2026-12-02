@@ -13,7 +13,9 @@ import 'screens/consent_screen.dart';
 import 'screens/erp_screen.dart';
 import 'screens/files_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/id_card_studio_screen.dart';
 import 'screens/passport_photo_screen.dart';
+import 'screens/photo_sign_joiner_screen.dart';
 import 'screens/qr_studio_screen.dart';
 import 'screens/scanner_screen.dart';
 import 'screens/settings_screen.dart';
@@ -187,6 +189,30 @@ class _MainShell extends StatelessWidget {
       Navigator.of(context).push(
         _smoothSlideRoute(
           PassportPhotoScreen(
+            appState: appState,
+            onOpenViewer: (p, n) => _openViewer(context, p, n),
+            onOpenFiles: () => appState.setTab(AppTab.files),
+          ),
+        ),
+      );
+      return;
+    }
+    if (id == 'photoSignJoiner') {
+      Navigator.of(context).push(
+        _smoothSlideRoute(
+          PhotoSignJoinerScreen(
+            appState: appState,
+            onOpenViewer: (p, n) => _openViewer(context, p, n),
+            onOpenFiles: () => appState.setTab(AppTab.files),
+          ),
+        ),
+      );
+      return;
+    }
+    if (id == 'cscIdCardMaker') {
+      Navigator.of(context).push(
+        _smoothSlideRoute(
+          IdCardStudioScreen(
             appState: appState,
             onOpenViewer: (p, n) => _openViewer(context, p, n),
             onOpenFiles: () => appState.setTab(AppTab.files),

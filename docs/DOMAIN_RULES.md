@@ -75,6 +75,9 @@ These rules govern ALL calculations, document pipelines, and CSC business data i
    - **UPI QR (`upi://pay`):** Validate VPA contains `@` and payee name is non-empty. Optional `amount` (`am=`) MUST parse via `parseQrAmountPaise` to exact integer paise (`formatPaiseForUpi`) with zero float arithmetic and append `&cu=INR`.
    - **WiFi QR:** Escape `\`, `;`, `,`, and `:` in SSID and password per ZXing `WIFI:S:...;T:<WPA|WEP|nopass>;P:...;;`.
    - **Logo ECC Lock:** Whenever a center logo (`cscCrown`, `upiBadge`, or custom gallery image) is active, force Error Correction Level to **`H (30%)`** (`effectiveErrLevel`) so the center backing pad never breaks scannability.
+7. **CSC ID Card Maker Rules (`id_card_ops.dart`):**
+   - **CR-80 Card Print Geometry:** `86.0 × 54.0 mm` (`landscape`) or `54.0 × 86.0 mm` (`portrait`); pure-Dart 300-DPI PNG exports render `1016 × 638 px` / `638 × 1016 px`.
+   - **Validation & Machine Codes:** `validateIdCardData` requires non-empty `fullName` and `idNumber` (`failUser`). QR payload encodes JSON `{name, id, center, mobile, email}` at ECC `H`; linear barcode encodes `idNumber` via ISO/IEC 15417 Code128 Subset B with weighted modulo-103 checksum and `106` stop pattern.
 
 ---
 

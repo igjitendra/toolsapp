@@ -169,6 +169,8 @@ const Set<String> _excludedWorkflowIds = {
   'pdfToDocx',
   'comparePdfs',
   'qrGeneratorStudio',
+  'cscIdCardMaker',
+  'photoSignJoiner',
 };
 
 List<ToolDef> workflowStepTools() =>
@@ -263,6 +265,28 @@ final List<ToolDef> allTools = [
     doing: 'Building sheet',
     input: ToolInputKind.images,
     run: (_, __, ___) async => failUser('Open Passport Photo Print from Tools.'),
+  ),
+  ToolDef(
+    id: 'photoSignJoiner',
+    section: 0,
+    title: 'Photo & Sign Joiner',
+    desc:
+        'Join passport photo & signature for Bank, UPSC, DSSSB & UPSSSC OTR with crop, clean ink, custom border & target KB.',
+    cta: 'Join Photo + Sign',
+    doing: 'Joining images',
+    input: ToolInputKind.images,
+    run: (_, __, ___) async => failUser('Open Photo & Sign Joiner from Tools.'),
+  ),
+  ToolDef(
+    id: 'cscIdCardMaker',
+    section: 0,
+    title: 'CSC ID Card Maker',
+    desc:
+        'Create CSC VLE, staff & student ID cards with photo, signature pad, QR & Code128 barcode in CR-80 8.6×5.4 cm PNG & PDF.',
+    cta: 'Create ID Card',
+    doing: 'Generating ID Card',
+    input: ToolInputKind.images,
+    run: (_, __, ___) async => failUser('Open CSC ID Card Maker from Tools.'),
   ),
 
   // ── 1: Combine & split ──

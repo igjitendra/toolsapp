@@ -10,7 +10,7 @@
 
 | # | Category | Live (`v3.0.0`) | Planned (`v3.1–v4.0`) | Total Target |
 |---|---|---|---|---|
-| 0 | **Capture & ID Photo Studio** | 2 | 6 | 8 |
+| 0 | **Capture & ID Photo Studio** | 3 | 6 | 9 |
 | 1 | **Combine & Split PDF** | 8 | 4 | 12 |
 | 2 | **Arrange & Clean PDF Pages** | 6 | 4 | 10 |
 | 3 | **Fill, Stamp & Sign PDF** | 6 | 4 | 10 |
@@ -22,11 +22,11 @@
 | 9 | **Govt Form & Portal Helpers** | 0 | 8 | 8 |
 | 10 | **Calculators & Indian Converters** | 0 | 10 | 10 |
 | 11 | **Templates, Makers & Shop Utilities** | 0 | 6 | 6 |
-| — | **TOTAL** | **33** | **75** | **108** |
+| — | **TOTAL** | **34** | **75** | **109** |
 
 ---
 
-## Category 0–6: Current Live 33 Tools (`v3.0+` Verified)
+## Category 0–6: Current Live 34 Tools (`v3.0+` Verified)
 
 *(Exact `id` and `section` match `pro_csc_tools/packages/pro_csc_core/lib/src/backend.dart`.)*
 
@@ -34,6 +34,8 @@
 |---|---|---|---|---|---|
 | 0 | `scan` | Scan Document | `images` | CameraX + DocAligner ONNX + OpenCV + ML Kit / pure-Dart fallback | **Live (`v3.0`)** |
 | 0 | `passportPhoto` | Passport Photo Print | `images` | `PassportWorkingImage` flood/brush studio + PDF/300DPI JPG | **Live (`v3.0`)** |
+| 0 | `photoSignJoiner` | Photo & Sign Joiner | `images` | Pure-Dart `photo_sign_ops.dart` (14+ exam presets, crop/rotate, signature pad & paper whiten, dashed/dotted/rounded borders, target KB PNG/JPG) | **Live (`v3.1.0`)** |
+| 0 | `cscIdCardMaker` | CSC ID Card Maker | `images` | Pure-Dart `id_card_ops.dart` (Code128-B + QR + Signature PNG + 7 Templates + CR-80 PNG/PDF + A4 Sheet) | **Live (`v3.0+`)** |
 | 1 | `merge` | Merge PDFs | `pdfs` | PDFBox lossless / pdfrx | **Live (`v3.0`)** |
 | 1 | `alternate` | Alternate & Mix PDF | `pdfs` | PDFBox lossless / pdfrx | **Live (`v3.0`)** |
 | 1 | `split` | Split PDF | `pdf` | PDFBox lossless / pdfrx | **Live (`v3.0`)** |

@@ -653,6 +653,7 @@ class ToolArtTile extends StatelessWidget {
     final glyph = switch (id) {
       'scan' => Mdi.cameraOutline,
       'passportPhoto' => Mdi.imageOutline,
+      'cscIdCardMaker' => Mdi.accountSwitchOutline,
       'merge' => Mdi.plusBoxMultipleOutline,
       'alternate' => Mdi.swapHorizontal,
       'split' || 'splitText' || 'splitBookmarks' || 'splitHalf' || 'splitSize' =>
@@ -679,6 +680,7 @@ class ToolArtTile extends StatelessWidget {
       'pdfToDocx' => Mdi.fileWordOutline,
       'comparePdfs' => Mdi.magnify,
       'qrGeneratorStudio' => Mdi.qrcode,
+      'photoSignJoiner' => Mdi.imageMultipleOutline,
       'workflow' => Mdi.tuneVariant,
       _ => Mdi.filePdfBox,
     };
