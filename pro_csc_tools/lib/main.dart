@@ -10,6 +10,7 @@ import 'app/state.dart';
 import 'app/theme.dart';
 import 'screens/all_tools_screen.dart';
 import 'screens/consent_screen.dart';
+import 'screens/erp_screen.dart';
 import 'screens/files_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/passport_photo_screen.dart';
@@ -222,6 +223,11 @@ class _MainShell extends StatelessWidget {
               onOpenScanner: () => _openScanner(context),
               onOpenViewer: (p, n) => _openViewer(context, p, n),
             ),
+          AppTab.erp => ErpScreen(
+              appState: appState,
+              onOpenScanner: () => _openScanner(context),
+              onOpenViewer: (p, n) => _openViewer(context, p, n),
+            ),
           AppTab.allTools => AllToolsScreen(
               appState: appState,
               onOpenTool: (id) => _openTool(context, id),
@@ -399,6 +405,7 @@ class _DesktopSidebar extends StatelessWidget {
           ),
           const SizedBox(height: 22),
           _sideNavItem(c, Mdi.homeOutline, 'Home', appState.activeTab == AppTab.tools, () => appState.setTab(AppTab.tools)),
+          _sideNavItem(c, Mdi.storefrontOutline, 'CSC ERP', appState.activeTab == AppTab.erp, () => appState.setTab(AppTab.erp)),
           _sideNavItem(c, Mdi.viewGridOutline, 'All Tools', appState.activeTab == AppTab.allTools, () => appState.setTab(AppTab.allTools)),
           _sideNavItem(c, Mdi.folderOutline, 'Files', appState.activeTab == AppTab.files, () => appState.setTab(AppTab.files)),
           _sideNavItem(c, Mdi.cogOutline, 'Settings', appState.activeTab == AppTab.settings, () => appState.setTab(AppTab.settings)),
@@ -558,13 +565,14 @@ class _MobileNavPill extends StatelessWidget {
     final c = PaletteScope.of(context);
     const slots = <(AppTab, int, String)>[
       (AppTab.tools, Mdi.homeOutline, 'Home'),
-      (AppTab.allTools, Mdi.viewGridOutline, 'All Tools'),
+      (AppTab.erp, Mdi.storefrontOutline, 'ERP'),
+      (AppTab.allTools, Mdi.viewGridOutline, 'Tools'),
       (AppTab.files, Mdi.folderOutline, 'Files'),
       (AppTab.settings, Mdi.cogOutline, 'Settings'),
     ];
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 22),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(999),
         child: BackdropFilter(

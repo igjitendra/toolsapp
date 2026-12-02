@@ -6,6 +6,13 @@ All notable changes to **ProCscTools** are documented in this file following [Ke
 
 ## [Unreleased]
 ### Added
+- **CSC Shop ERP Tab (`AppTab.erp`) & Pure-Dart Business Engine (`pro_csc_core`):**
+  - Added **ERP** tab to `_MobileNavPill` (`Home | ERP | Tools | Files | Settings`) and `_DesktopSidebar` (`main.dart`, `state.dart`) powered by `ErpStore` (`erp_models.dart`, `erp_store.dart`, `erp_receipt_pdf.dart`), `ErpScreen` (`erp_screen.dart`), and `erp_sheets.dart`.
+  - **Desk & Token Queue:** `+ Naya Kaam` quick entry with daily sequential tokens (`T-001`...), 1-tap Service Rate Card auto-fill, Portal Ref No., file attachment from `StorageManager`, WhatsApp status/ready notifications, and workflow status chips (`Queued`, `In Progress`, `Submitted`, `Portal Hold`, `Ready`, `Delivered`, `Cancelled`).
+  - **Customers & Integer-Paise Khata Ledger:** Customer CRM (`name`, `phone`, `villageWard`, auto Aadhaar-masked `maskedIdRef`), atomic `debitDue` / `creditPaid` entries strictly in integer paise, delete guard on non-settled customers, and 1-tap WhatsApp payment reminders.
+  - **Billing, Daily Cashbook & Offline PDF Receipts:** Today summary (`Service Revenue`, `Govt Challan`, `Collected`, `Expenses`, `Wallet Top-ups`, `Net Drawer Cash`), itemized POS billing with GST bps half-up CGST/SGST split, and offline `A4` / `80mm` / `58mm` PDF receipt generation with optional **UPI Pay QR code** saved directly into `CSC Receipts/`.
+  - **Service Rate Card, Reminders & Portals:** Pre-seeded editable CSC service rates (`Caste`, `Income`, `Domicile`, `PAN`, `Ayushman`, `Ration`, `PM-KISAN`, etc.), shop/customer reminders, and verified `.gov.in` CSC portal bookmarks.
+  - Added verified ERP MDI icon glyphs to `icons.dart` (validated against `assets/fonts/mdi.ttf`) and added 3 ERP unit tests (paise math, `ErpStore` Khata integrity, `buildErpReceiptPdf`) to `pro_csc_core_test.dart`.
 - Created complete **ProCscTools AI Governance & Engineering Documentation Suite** (38 `.md` files across root, `.github/`, and `docs/`) establishing permanent architecture rules, 108-tool CSC catalog, 10-table SQLite schema (`INTEGER` paise precision), Dark Red design tokens, EN/HI/Hinglish localization plan, security/backup specs, and QA/release checklists.
 - Added offline **ML Kit Selfie Segmentation (`segmentation-selfie:16.0.0-beta6`)** (`DocVision.segmentPortrait`, `NativeAndroid.segmentPortrait`) and `Auto Fit Face to Oval` (`computeAutoFaceCrop`) to **Passport Photo Print Studio** (`passport_ops.dart`, `passport_photo_screen.dart`).
 - Added defensive startup error fallback boundary in `main.dart` and `PDFBoxResourceLoader.init` guard in `MainActivity.kt`.

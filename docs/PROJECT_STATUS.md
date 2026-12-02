@@ -29,7 +29,7 @@
 | **Tool-by-Tool Audit & Smooth Animations** | **Complete (`32 / 32`)** | CI Flutter/Dart run & device QA (`v3.1` CSC expansion next) | All 32 tools audited + smooth nav/pill/segmented/reorder/options/organize/crop/fillSign/watermark/redact/password/workflow animations restored (`main.dart`, `kit.dart`, `tool_screen.dart`, `page_editors.dart`) & tracked in [`TOOL_AUDIT_AND_ANIMATION_LOG.md`](TOOL_AUDIT_AND_ANIMATION_LOG.md) |
 | **Dark Red Visual Theme & Icons** | **Complete** | Localization switcher | Light & Dark Dark-Red palette (`#B91C1C`/`#DC2626`), zero orange tokens |
 | **Google Drive 2-Way File Sync** | **Complete** | Sync encrypted SQLite DB snapshots | Uses `DriveSyncManager` + `drive.file` scope |
-| **SQLite CSC Business Engine** | **Planned (`v3.1.0`)** | 10-table `pro_csc.db` (`WAL`) | Schema finalized in `DATABASE_SCHEMA.md` |
-| **CSC Work Orders, Khata & Billing** | **Planned (`v3.1–v3.2`)** | Counter Desk + Thermal/A4 Receipts | Integer paise arithmetic (`SPEC_CSC_WORK_AND_KHATA.md`) |
+| **CSC Shop ERP Tab (`AppTab.erp`)** | **Complete (Pure-Dart Store)** | Optional SQLite (`sqflite`) scale-up | Live 4-in-1 Hub (`ErpScreen` + `erp_sheets.dart` + `ErpStore`): Token Desk (`+ Naya Kaam`), Customer CRM & Integer-Paise Khata/Udhar, Cashbook & Offline A4/80mm/58mm PDF Receipts with UPI QR, Editable Service Rate Card, Reminders & Verified Govt Portals |
+| **SQLite CSC Business Engine** | **Planned (`v3.1.0+`)** | 10-table `pro_csc.db` (`WAL`) | Schema finalized in `DATABASE_SCHEMA.md` for optional future migration from `ErpStore` JSON |
 | **Localization (`EN / HI / Hinglish`)** | **Planned (`v3.1–v4.0`)** | Zero hardcoded strings | Specs in `LOCALIZATION_I18N.md` |
 | **App PIN / Biometric Lock & `.cscbak`** | **Planned (`v3.2.0`)** | `local_auth` + AES-256-GCM vault | Specs in `SECURITY.md` & `BACKUP_RESTORE.md` |

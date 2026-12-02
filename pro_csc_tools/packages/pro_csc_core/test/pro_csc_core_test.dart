@@ -836,6 +836,147 @@ void main() {
       throwsA(isA<UserError>()),
     );
   });
+
+  test('ERP integer-paise money helpers, GST split, and Aadhaar masking are exact', () {
+    expect(formatInr(12500050), '₹1,25,000.50');
+    expect(formatInr(5000, compactWhole: true), '₹50');
+    expect(formatInr(-2505, showSign: true), '-₹25.05');
+    expect(parseRupeesToPaise('₹1,250.5'), 125050);
+    expect(parseRupeesToPaise('49.99'), 4999);
+    expect(parseRupeesToPaise('100'), 10000);
+
+    // 18% of 105 paise = 18.90 -> 19 paise; CGST 9 + SGST 10 == 19
+    final tax = computeTaxPaise(105, 1800);
+    expect(tax, 19);
+    final (cgst, sgst) = splitCgstSgst(tax);
+    expect(cgst + sgst, tax);
+
+    expect(
+      maskAadhaarText('Aadhaar 1234 5678 9012 verified'),
+      'Aadhaar XXXX-XXXX-9012 verified',
+    );
+  });
+
+  test('ErpStore enforces daily tokens, Khata balance integrity, and no double-counting', () {
+    final tmp = Directory.systemTemp.createTempSync('erp_store_test_');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+
+    final store = ErpStore(StorageManager(tmp));
+    expect(store.services.length, greaterThanOrEqualTo(10));
+    expect(store.bookmarks.length, greaterThanOrEqualTo(8));
+
+    final cust = store.addCustomer(
+      name: 'Ramesh Verma',
+      phone: '9876543210',
+      villageWard: 'Ward 4',
+      maskedIdRef: '4321 8765 1234',
+    );
+    expect(cust.maskedIdRef, 'XXXX-XXXX-1234');
+
+    // Order 1: Rs.50 fee + Rs.15 govt = Rs.65 (6500p), paid Rs.25 -> Rs.40 due on Khata
+    final o1 = store.createWorkOrder(
+      title: 'Caste Certificate',
+      customerId: cust.id,
+      feePaise: 5000,
+      govtCostPaise: 1500,
+      paidPaise: 2500,
+      paymentMode: PaymentMode.cash,
+    );
+    expect(o1.tokenNumber, 'T-001');
+    expect(o1.duePaise, 4000);
+    expect(store.customerById(cust.id)!.balancePaise, 4000);
+    expect(store.verifyLedgerIntegrity(), isEmpty);
+
+    // Collect remaining Rs.40 on the same day -> Khata settled, collectedToday == 6500 (not 10500!)
+    store.collectOrderBalance(
+      orderId: o1.id,
+      addPaidPaise: 4000,
+      paymentMode: PaymentMode.upi,
+    );
+    expect(store.customerById(cust.id)!.balancePaise, 0);
+    expect(store.verifyLedgerIntegrity(), isEmpty);
+
+    // Order 2: Walk-in Rs.100 paid full
+    final o2 = store.createWorkOrder(
+      title: 'PAN Card',
+      feePaise: 10000,
+      paidPaise: 10000,
+    );
+    expect(o2.tokenNumber, 'T-002');
+
+    // Add direct Khata Udhar -> deleteCustomer must fail while balance != 0
+    store.addKhataEntry(
+      customerId: cust.id,
+      entryType: KhataEntryType.debitDue,
+      amountPaise: 3000,
+      note: 'Photocopy udhar',
+    );
+    expect(() => store.deleteCustomer(cust.id), throwsA(isA<UserError>()));
+
+    // Cashbook expense Rs.20 (2000p) -> netCash = (6500 + 10000) - 2000 = 14500
+    store.addCashEntry(
+      entryType: CashEntryType.expense,
+      category: 'Paper',
+      title: 'A4 Paper Rim',
+      amountPaise: 2000,
+    );
+    final sum = store.dailySummary(o1.tokenDate);
+    expect(sum.ordersCount, 2);
+    expect(sum.collectedPaise, 16500);
+    expect(sum.expensePaise, 2000);
+    expect(sum.netCashPaise, 14500);
+    expect(sum.totalOutstandingUdharPaise, 3000);
+    expect(store.verifyLedgerIntegrity(), isEmpty);
+
+    // Reload from disk verifies persistence & zero drift
+    final reloaded = ErpStore(StorageManager(tmp));
+    expect(reloaded.workOrders.length, 2);
+    expect(reloaded.customerById(cust.id)!.balancePaise, 3000);
+    expect(reloaded.verifyLedgerIntegrity(), isEmpty);
+  });
+
+  test('buildErpReceiptPdf generates A4, 80mm, and 58mm PDFs with UPI QR', () async {
+    const profile = ErpShopProfile(
+      shopName: 'Maa Sharde Jan Seva Kendra',
+      operatorName: 'Jitendra',
+      cscId: 'CSC-998877',
+      phone: '9876543210',
+      address: 'Main Market, Lucknow',
+      upiId: 'janseva@okaxis',
+    );
+    final inv = ErpInvoice(
+      id: 'inv_1',
+      receiptNo: 'REC-20261202-001',
+      customerName: 'Sita Devi',
+      customerPhone: '9123456789',
+      items: const [
+        ErpInvoiceItem(
+          id: 'i1',
+          label: 'Income Certificate',
+          qty: 1,
+          unitPricePaise: 5000,
+          govtChallanPaise: 1500,
+        ),
+      ],
+      subtotalPaise: 6500,
+      discountPaise: 500,
+      taxPaise: 0,
+      totalPaise: 6000,
+      paidPaise: 6000,
+      duePaise: 0,
+      issuedAt: DateTime(2026, 12, 2, 10, 30).millisecondsSinceEpoch,
+    );
+    for (final fmt in ReceiptFormat.values) {
+      final bytes = await buildErpReceiptPdf(
+        invoice: inv,
+        profile: profile,
+        format: fmt,
+        tokenNumber: 'T-001',
+      );
+      expect(bytes.length, greaterThan(500));
+      expect(utf8.decode(bytes.sublist(0, 5), allowMalformed: true), '%PDF-');
+    }
+  });
 }
 
 class _ConvertSpyBackend extends _FakeBackend {

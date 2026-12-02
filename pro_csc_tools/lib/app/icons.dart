@@ -4,13 +4,17 @@ import 'theme.dart';
 
 /// Material Design Icons codepoints from `assets/fonts/mdi.ttf`.
 class Mdi {
+  static const int accountGroupOutline = 0xF0B58;
   static const int accountOffOutline = 0xF0BE7;
+  static const int accountPlusOutline = 0xF0800;
   static const int accountSwitchOutline = 0xF04CB;
   static const int airplane = 0xF001D;
   static const int alertCircleOutline = 0xF05D6;
   static const int arrowLeft = 0xF004D;
   static const int arrowRight = 0xF0054;
   static const int autoFix = 0xF0068;
+  static const int bellOutline = 0xF009C;
+  static const int bookmarkOutline = 0xF00C3;
   static const int brush = 0xF00E3;
   static const int cameraIris = 0xF0104;
   static const int cameraOffOutline = 0xF19BF;
@@ -18,15 +22,19 @@ class Mdi {
   static const int cameraFlipOutline = 0xF15DA;
   static const int cameraPlusOutline = 0xF0EDC;
   static const int cameraRetakeOutline = 0xF0E1A;
+  static const int cashMultiple = 0xF0116;
+  static const int cashPlus = 0xF11F6;
   static const int cellphone = 0xF011C;
   static const int cellphoneArrowDown = 0xF09D5;
   static const int cellphoneLock = 0xF094F;
   static const int cellphoneRemove = 0xF094D;
+  static const int chartBar = 0xF0128;
   static const int check = 0xF012C;
   static const int chevronDown = 0xF0140;
   static const int chevronLeft = 0xF0141;
   static const int chevronRight = 0xF0142;
   static const int chevronUp = 0xF0143;
+  static const int clipboardListOutline = 0xF10D5;
   static const int close = 0xF0156;
   static const int closeCircle = 0xF0159;
   static const int cloudSyncOutline = 0xF12D6;
@@ -35,6 +43,7 @@ class Mdi {
   static const int cogOutline = 0xF08BB;
   static const int contentSaveOutline = 0xF0818;
   static const int crop = 0xF019E;
+  static const int currencyInr = 0xF01B4;
   static const int deleteOutline = 0xF09E7;
   static const int deleteSweepOutline = 0xF0C62;
   static const int dotsVertical = 0xF01D9;
@@ -83,11 +92,15 @@ class Mdi {
   static const int heartOutline = 0xF18A0;
   static const int star = 0xF04CE;
   static const int paperclip = 0xF03E2;
+  static const int phoneOutline = 0xF0DF0;
   static const int pinOutline = 0xF0931;
   static const int pencilOutline = 0xF0CB6;
   static const int plus = 0xF0415;
   static const int plusBoxMultipleOutline = 0xF1143;
+  static const int printerOutline = 0xF042A;
   static const int qrcode = 0xF0432;
+  static const int receiptOutline = 0xF0FE7;
+  static const int receiptTextOutline = 0xF19BC;
   static const int rectangle = 0xF0E5E;
   static const int rectangleOutline = 0xF0E5F;
   static const int resize = 0xF0A68;
@@ -96,12 +109,18 @@ class Mdi {
   static const int rotateRight = 0xF0467;
   static const int shareVariantOutline = 0xF1514;
   static const int shieldCheckOutline = 0xF0CC8;
+  static const int storefrontOutline = 0xF10C1;
+  static const int storeOutline = 0xF136B;
   static const int swapHorizontal = 0xF04E1;
   static const int sync = 0xF04E6;
+  static const int tagOutline = 0xF04FB;
   static const int trashCanOutline = 0xF0A7A;
   static const int tuneVariant = 0xF1542;
   static const int undo = 0xF054C;
   static const int viewGridOutline = 0xF11D9;
+  static const int walletOutline = 0xF0B85;
+  static const int web = 0xF059F;
+  static const int whatsapp = 0xF05A3;
   static const int wifiOff = 0xF05AA;
 }
 

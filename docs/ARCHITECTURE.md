@@ -28,7 +28,7 @@ flowchart TB
 
 ## 2. Repository & Feature-First Modular Structure
 
-### Current Active Structure (`v3.0.0`)
+### Current Active Structure (`v3.1.0` — Live PDF + Scan + Passport + CSC Shop ERP)
 ```text
 pro_csc_tools/
 ├── packages/pro_csc_core/             # Pure Dart (NO Flutter dependencies)
@@ -39,22 +39,27 @@ pro_csc_tools/
 │   │   ├── backend.dart               # PdfBackend interface + 32-tool ToolDef catalog
 │   │   ├── pure_ops.dart              # Pure-Dart PDF/Image/DOCX/QR/ZIP builders
 │   │   ├── passport_ops.dart          # Passport studio engine & 300 DPI sheet imposition
+│   │   ├── erp_models.dart            # Integer-paise CSC Shop ERP domain models & formatters
+│   │   ├── erp_receipt_pdf.dart       # Offline A4 / 80mm / 58mm PDF receipt + UPI QR builder
+│   │   ├── erp_store.dart             # Atomic JSON ERP repository (Work Orders, Khata, Cashbook, Rates, Portals)
 │   │   ├── storage.dart               # File/folder JSON preferences & scan draft storage
 │   │   └── drive_sync.dart            # 3-way Google Drive sync state & manifest reconciler
 │   └── test/pro_csc_core_test.dart
 ├── lib/
-│   ├── main.dart                      # App bootstrap, Dark Red MaterialApp, Responsive Shell
+│   ├── main.dart                      # App bootstrap, Dark Red MaterialApp, 5-tab Responsive Shell
 │   ├── app/
 │   │   ├── theme.dart                 # BrandColors, lightPalette, darkPalette, ScanUiColors, AppType
 │   │   ├── icons.dart                 # Verified Material Design Icons codepoints (mdi.ttf)
 │   │   ├── kit.dart                   # Reusable widgets: ToolArtTile, AppBtn, GroupCard, HeaderScanButton
-│   │   └── state.dart                 # AppState (ChangeNotifier) wiring storage, backend & Drive sync
+│   │   └── state.dart                 # AppState (ChangeNotifier) wiring storage, ERP, backend & Drive sync
 │   ├── engine/
 │   │   ├── native_bridge.dart         # NativeAndroid MethodChannel client (file-path IPC + YUV live)
 │   │   ├── pdfrx_backend.dart         # PdfBackend impl: routes Android→NativeAndroid, else PDFium/Dart
 │   │   └── platform_services.dart     # File pickers, share, SAF export, OCR/Encrypt, Drive OAuth
-│   └── screens/                       # Home, AllTools, ToolScreen, PageEditors, Scanner, Review,
-│                                      # ScanEditors, PassportPhotoScreen, Files, Viewer, Onboarding, Consent, Settings
+│   └── screens/                       # Home, ErpScreen + ErpSheets, AllTools, ToolScreen, PageEditors,
+│                                      # Scanner, Review, ScanEditors, PassportPhotoScreen, Files, Viewer,
+│                                      # Onboarding, Consent, Settings
+```
 └── android_native/
     ├── proguard-rules.pro             # R8 keep rules for OpenCV, PDFBox, ML Kit
     └── kotlin/com/procsctools/toolsapp/

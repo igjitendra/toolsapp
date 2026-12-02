@@ -1,6 +1,6 @@
 # Navigation & Route Architecture (`docs/NAVIGATION.md`)
 
-**ProCscTools** uses a clean responsive 4-tab shell (`_MainShell` in [`main.dart`](../pro_csc_tools/lib/main.dart)) paired with focused full-screen workflows pushed over `Navigator.of(context)`.
+**ProCscTools** uses a responsive 5-tab shell (`_MainShell` in [`main.dart`](../pro_csc_tools/lib/main.dart)) paired with focused full-screen workflows pushed over `Navigator.of(context)`.
 
 ---
 
@@ -9,11 +9,10 @@
 | Tab Enum | Display Label | Layout | Target Screen | Status |
 |---|---|---|---|---|
 | `AppTab.tools` | `Home` | Hero Scan card, Recent files, Pinned tools, Quick tools | `HomeScreen` | **Live (`v3.0.0`)** |
-| `AppTab.allTools` | `All Tools` | Live search, Category filter chips, Pin/Input filters, Grid/List toggle (32 → 108 tools) | `AllToolsScreen` | **Live (`v3.0.0`)** |
-| `AppTab.files` | `Files` | Folders, Saved PDFs/scans, Google Drive synced browser, Multi-select & export | `FilesScreen` | **Live (`v3.0.0`)** |
-| `AppTab.settings` | `Settings` | Theme (System/Light/Dark), OCR toggle, Google Drive sync, Storage, PIN Lock (`v3.2`), Language (`v3.1`), Privacy | `SettingsScreen` | **Live (`v3.0.0`)** |
-
-*Note on Navigation Scale (`v3.1+`):* When `cscWorkOrders` and `khataLedger` launch in `v3.1–v3.2`, they integrate directly inside **All Tools (Categories 7–8)**, a **Home Quick Counter Strip**, and dedicated full-screen workspaces (`WorkOrderDeskScreen`, `KhataLedgerScreen`) without crowding the 4-tab bottom pill on 360dp phones.
+| `AppTab.erp` | `ERP` | CSC Shop Hub: Today Desk/Token Queue, Customers & Khata, Cashbook & UPI QR Receipts, Service Rate Card, Reminders & Portals | `ErpScreen` | **Live (`v3.1.0`)** |
+| `AppTab.allTools` | `Tools` (`All Tools` on desktop) | Live search, Category filter chips, Pin/Input filters, Grid/List toggle | `AllToolsScreen` | **Live (`v3.0.0`)** |
+| `AppTab.files` | `Files` | Folders, Saved PDFs/scans/receipts, Google Drive synced browser, Multi-select & export | `FilesScreen` | **Live (`v3.0.0`)** |
+| `AppTab.settings` | `Settings` | Theme (System/Light/Dark), OCR toggle, Google Drive sync, Storage, Privacy | `SettingsScreen` | **Live (`v3.0.0`)** |
 
 ---
 

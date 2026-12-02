@@ -7,10 +7,11 @@ import 'package:pro_csc_core/pro_csc_core.dart';
 import '../engine/pdfrx_backend.dart';
 import '../engine/platform_services.dart';
 
-enum AppTab { tools, allTools, files, settings }
+enum AppTab { tools, erp, allTools, files, settings }
 
 class AppState extends ChangeNotifier {
   late final StorageManager storage;
+  late final ErpStore erp;
   late final OcrService ocr;
   late final PdfrxBackend backend;
   late final DriveSyncManager backup;
@@ -29,6 +30,7 @@ class AppState extends ChangeNotifier {
     if (!appDir.existsSync()) appDir.createSync(recursive: true);
 
     storage = StorageManager(appDir);
+    erp = ErpStore(storage);
     ocr = OcrService();
     backend = PdfrxBackend(ocr: ocr);
     backup = DriveSyncManager(
