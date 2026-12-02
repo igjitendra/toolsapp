@@ -484,16 +484,16 @@ void _drawNameDopOnZone(
     for (final ch in txt.codeUnits) {
       tw += font.characters[ch]?.xAdvance ?? (font.size ~/ 2);
     }
-    final x = zoneX + math.max(4, (zoneW - tw) ~/ 2);
+    final x = zoneX + math.max<int>(4, (zoneW - tw) ~/ 2);
     img.drawString(canvas, txt, font: font, x: x, y: y, color: img.ColorRgb8(15, 23, 42));
   }
 
   if (hasTwo) {
-    final startY = y0 + math.max(2, (stripH - lineH * 2 - 2) ~/ 2);
+    final startY = y0 + math.max<int>(2, (stripH - lineH * 2 - 2) ~/ 2);
     centered(cleanName, startY);
     centered(cleanDop, startY + lineH + 2);
   } else {
-    final startY = y0 + math.max(2, (stripH - lineH) ~/ 2);
+    final startY = y0 + math.max<int>(2, (stripH - lineH) ~/ 2);
     centered(cleanName.isNotEmpty ? cleanName : cleanDop, startY);
   }
 }

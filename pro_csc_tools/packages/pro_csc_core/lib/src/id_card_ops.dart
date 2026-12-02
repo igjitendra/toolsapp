@@ -14,13 +14,11 @@ const double idCardWidthMm = 86.0;
 const double idCardHeightMm = 54.0;
 
 enum IdCardTemplateId {
-  royalBlue,
-  saffron,
-  emeraldGreen,
-  govtGold,
-  modernViolet,
-  obsidianPremium,
   proCrimson,
+  wineMaroon,
+  cleanIvory,
+  officialSlate,
+  navyFormal,
 }
 
 enum IdCardOrientation { landscape, portrait }
@@ -36,6 +34,7 @@ class IdCardTemplateStyle {
   final String qrHex;
   final String? borderHex;
   final bool goldTitle;
+  final bool isLight;
 
   const IdCardTemplateStyle({
     required this.id,
@@ -48,43 +47,48 @@ class IdCardTemplateStyle {
     required this.qrHex,
     this.borderHex,
     this.goldTitle = false,
+    this.isLight = false,
   });
 }
 
 const List<IdCardTemplateStyle> idCardTemplates = [
   IdCardTemplateStyle(
-    id: IdCardTemplateId.royalBlue,
-    label: 'Blue',
-    gradStartHex: '#1E3A8A',
-    gradEndHex: '#1E40AF',
-    accentHex: '#93C5FD',
-    badgeBgHex: '#3B5998',
-    badgeTextHex: '#DBEAFE',
-    qrHex: '#1E3A8A',
+    id: IdCardTemplateId.proCrimson,
+    label: 'Pro Red',
+    gradStartHex: '#2B0B10',
+    gradEndHex: '#B91C1C',
+    accentHex: '#FDE8EA',
+    badgeBgHex: '#7F1D1D',
+    badgeTextHex: '#FDE8EA',
+    qrHex: '#B91C1C',
+    borderHex: '#DC2626',
   ),
   IdCardTemplateStyle(
-    id: IdCardTemplateId.saffron,
-    label: 'Saffron',
-    gradStartHex: '#9A3412',
-    gradEndHex: '#C2410C',
-    accentHex: '#FDBA74',
-    badgeBgHex: '#B45309',
-    badgeTextHex: '#FFEDD5',
-    qrHex: '#9A3412',
+    id: IdCardTemplateId.wineMaroon,
+    label: 'Deep Wine',
+    gradStartHex: '#1D0C0E',
+    gradEndHex: '#6E1117',
+    accentHex: '#FCA5A5',
+    badgeBgHex: '#331518',
+    badgeTextHex: '#FCA5A5',
+    qrHex: '#7F1D1D',
+    borderHex: '#B91C1C',
   ),
   IdCardTemplateStyle(
-    id: IdCardTemplateId.emeraldGreen,
-    label: 'Green',
-    gradStartHex: '#14532D',
-    gradEndHex: '#15803D',
-    accentHex: '#86EFAC',
-    badgeBgHex: '#166534',
-    badgeTextHex: '#DCFCE7',
-    qrHex: '#14532D',
+    id: IdCardTemplateId.cleanIvory,
+    label: 'Ivory PVC',
+    gradStartHex: '#FFFFFF',
+    gradEndHex: '#F8F3F3',
+    accentHex: '#B91C1C',
+    badgeBgHex: '#FEE2E2',
+    badgeTextHex: '#7F1D1D',
+    qrHex: '#2B0B10',
+    borderHex: '#B91C1C',
+    isLight: true,
   ),
   IdCardTemplateStyle(
-    id: IdCardTemplateId.govtGold,
-    label: 'Govt.',
+    id: IdCardTemplateId.officialSlate,
+    label: 'Official',
     gradStartHex: '#0F172A',
     gradEndHex: '#1E293B',
     accentHex: '#FBBF24',
@@ -92,39 +96,17 @@ const List<IdCardTemplateStyle> idCardTemplates = [
     badgeTextHex: '#FBBF24',
     qrHex: '#0F172A',
     borderHex: '#D97706',
-  ),
-  IdCardTemplateStyle(
-    id: IdCardTemplateId.modernViolet,
-    label: 'Modern',
-    gradStartHex: '#4C1D95',
-    gradEndHex: '#7C3AED',
-    accentHex: '#C4B5FD',
-    badgeBgHex: '#5B21B6',
-    badgeTextHex: '#EDE9FE',
-    qrHex: '#4C1D95',
-  ),
-  IdCardTemplateStyle(
-    id: IdCardTemplateId.obsidianPremium,
-    label: 'Premium',
-    gradStartHex: '#0C0A1D',
-    gradEndHex: '#1A1435',
-    accentHex: '#FBBF24',
-    badgeBgHex: '#F59E0B',
-    badgeTextHex: '#0C0A1D',
-    qrHex: '#0C0A1D',
-    borderHex: '#FBBF24',
     goldTitle: true,
   ),
   IdCardTemplateStyle(
-    id: IdCardTemplateId.proCrimson,
-    label: 'Crimson',
-    gradStartHex: '#2B0B10',
-    gradEndHex: '#B91C1C',
-    accentHex: '#FCA5A5',
-    badgeBgHex: '#7F1D1D',
-    badgeTextHex: '#FDE8EA',
-    qrHex: '#B91C1C',
-    borderHex: '#DC2626',
+    id: IdCardTemplateId.navyFormal,
+    label: 'Navy Ink',
+    gradStartHex: '#0F172A',
+    gradEndHex: '#1E3A8A',
+    accentHex: '#93C5FD',
+    badgeBgHex: '#1E40AF',
+    badgeTextHex: '#DBEAFE',
+    qrHex: '#1E3A8A',
   ),
 ];
 
@@ -169,7 +151,7 @@ class IdCardData {
     this.issuingAuthority = 'CSC e-Governance Services India Ltd.',
     this.terms =
         'This ID card is the property of CSC e-Governance Services. It must be presented upon request. Unauthorized use is prohibited. Valid only with authorized signature and photo.',
-    this.template = IdCardTemplateId.royalBlue,
+    this.template = IdCardTemplateId.proCrimson,
     this.orientation = IdCardOrientation.landscape,
     this.photoBytes,
     this.signatureBytes,
@@ -517,8 +499,13 @@ Uint8List renderIdCardFacePngBytes(
     }
   }
 
-  final white = img.ColorRgb8(255, 255, 255);
-  final softWhite = img.ColorRgb8(226, 232, 240);
+  final paperWhite = img.ColorRgb8(255, 255, 255);
+  final white = style.isLight
+      ? img.ColorRgb8(43, 11, 16)
+      : img.ColorRgb8(255, 255, 255);
+  final softWhite = style.isLight
+      ? img.ColorRgb8(122, 91, 96)
+      : img.ColorRgb8(226, 232, 240);
   final accentCol = img.ColorRgb8(accentRgb.$1, accentRgb.$2, accentRgb.$3);
   final titleCol = style.goldTitle ? accentCol : white;
 
@@ -546,7 +533,7 @@ Uint8List renderIdCardFacePngBytes(
     );
 
     final qrData = buildIdCardQrPayload(data);
-    final matrix = buildQrMatrix(qrData, errLevel: QrErrLevel.h);
+    final matrix = buildQrMatrix(qrData, QrErrLevel.h);
     final bars = encodeCode128B(data.idNumber);
 
     if (!portrait) {
@@ -642,7 +629,7 @@ Uint8List renderIdCardFacePngBytes(
         y1: 454,
         x2: w - 42,
         y2: 548,
-        color: white,
+        color: paperWhite,
       );
       if (data.signatureBytes != null && data.signatureBytes!.isNotEmpty) {
         final sigImg = img.decodeImage(data.signatureBytes!);
@@ -720,7 +707,7 @@ Uint8List renderIdCardFacePngBytes(
 
       img.drawLine(canvas, x1: 32, y1: 610, x2: w - 32, y2: 610, color: accentCol);
       _drawQrBlock(canvas, matrix, x: 42, y: 636, size: 170, fgRgb: qrRgb);
-      img.fillRect(canvas, x1: 256, y1: 650, x2: w - 42, y2: 750, color: white);
+      img.fillRect(canvas, x1: 256, y1: 650, x2: w - 42, y2: 750, color: paperWhite);
       if (data.signatureBytes != null && data.signatureBytes!.isNotEmpty) {
         final sigImg = img.decodeImage(data.signatureBytes!);
         if (sigImg != null) {
