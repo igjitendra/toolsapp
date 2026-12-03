@@ -1014,6 +1014,99 @@ void main() {
     }
   });
 
+  test('ErpStore POS billing, customer phone lookup, period report, backup & report PDF', () async {
+    final tmp = Directory.systemTemp.createTempSync('erp_pos_report_test_');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+
+    final store = ErpStore(StorageManager(tmp));
+    final cust = store.addCustomer(name: 'Sunita Devi', phone: '+91 98765 43210');
+    expect(store.customerByPhone('9876543210')?.id, cust.id);
+    expect(store.customerByPhone('91-98765-43210')?.id, cust.id);
+    expect(store.customerByPhone('0000000000'), isNull);
+
+    // Bill 1: Service Rs.100 x 2 = Rs.200, discount Rs.20, 18% GST on Rs.200 = Rs.36 -> Total Rs.216, paid full via UPI
+    final inv1 = store.createInvoice(
+      customerId: cust.id,
+      items: const [
+        ErpInvoiceItem(
+          id: 'l1',
+          label: 'PAN Card',
+          qty: 2,
+          unitPricePaise: 10000,
+          gstBps: 1800,
+        ),
+      ],
+      discountPaise: 2000,
+      paidPaise: 21600,
+      paymentMode: PaymentMode.upi,
+    );
+    expect(inv1.initialPaidPaise, 21600);
+    expect(inv1.totalPaise, 21600);
+    expect(inv1.duePaise, 0);
+
+    // Bill 2: Rs.150, paid Rs.50 Cash, Rs.100 Udhar
+    final inv2 = store.createInvoice(
+      customerId: cust.id,
+      items: const [
+        ErpInvoiceItem(id: 'l2', label: 'Aadhaar Print', qty: 3, unitPricePaise: 5000),
+      ],
+      paidPaise: 5000,
+      paymentMode: PaymentMode.cash,
+    );
+    expect(inv2.duePaise, 10000);
+    expect(store.customerById(cust.id)!.balancePaise, 10000);
+
+    // Daily summary must immediately reflect initialPaidPaise (21600 + 5000 = 26600)
+    final todaySum = store.dailySummary();
+    expect(todaySum.collectedPaise, 26600);
+    expect(todaySum.netCashPaise, 26600);
+
+    // Collect remaining Rs.100 due on inv2 via Bank -> total collected becomes 36600, due 0
+    store.collectInvoiceBalance(
+      invoiceId: inv2.id,
+      addPaidPaise: 10000,
+      paymentMode: PaymentMode.bank,
+    );
+    expect(store.customerById(cust.id)!.balancePaise, 0);
+    expect(store.dailySummary().collectedPaise, 36600);
+    expect(store.verifyLedgerIntegrity(), isEmpty);
+
+    // Period report check
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final rep = store.periodReport(
+      startMs: now - 86400000,
+      endMs: now + 86400000,
+    );
+    expect(rep.billsCount, 2);
+    expect(rep.totalBilledPaise, 36600);
+    expect(rep.totalCollectedPaise, 36600);
+    expect(rep.totalDuePaise, 0);
+    expect(rep.upiPaise, 21600);
+    expect(rep.cashPaise, 5000);
+    expect(rep.bankPaise, 10000);
+    expect(rep.topServices.first.label, 'PAN Card');
+
+    // Generate report PDF
+    final pdfBytes = await buildErpReportPdf(
+      report: rep,
+      profile: store.profile,
+      periodLabel: 'Today',
+      invoices: store.invoices,
+    );
+    expect(pdfBytes.length, greaterThan(500));
+    expect(utf8.decode(pdfBytes.sublist(0, 5), allowMalformed: true), '%PDF-');
+
+    // Backup export -> reset -> restore round-trip
+    final backupJson = store.exportBackupJson();
+    store.resetAllData(keepProfile: false);
+    expect(store.customers, isEmpty);
+    expect(store.invoices, isEmpty);
+    store.importBackupJson(backupJson);
+    expect(store.customers.length, 1);
+    expect(store.invoices.length, 2);
+    expect(store.verifyLedgerIntegrity(), isEmpty);
+  });
+
   test('Photo & Signature Joiner handles presets, borders, clean sign & KB target', () {
     expect(examJoinPresets.length, 14);
     expect(toolById('photoSignJoiner'), isNotNull);

@@ -323,6 +323,16 @@ Future<void> showNewWorkOrderSheet(
   int? dueAt = DateTime.now().add(const Duration(days: 3)).millisecondsSinceEpoch;
   bool paidManuallyEdited = false;
 
+  void syncPaidText() {
+    if (paidManuallyEdited) return;
+    final total = parseRupeesToPaise(feeCtrl.text) + parseRupeesToPaise(govtCtrl.text);
+    paidCtrl.text = payMode == PaymentMode.udhar
+        ? '0'
+        : paiseToDecimalString(total).replaceAll('.00', '');
+  }
+
+  syncPaidText();
+
   return _showErpSheet(
     context,
     builder: (ctx, c) => StatefulBuilder(
@@ -330,11 +340,6 @@ Future<void> showNewWorkOrderSheet(
         final feeP = parseRupeesToPaise(feeCtrl.text);
         final govtP = parseRupeesToPaise(govtCtrl.text);
         final totalP = feeP + govtP;
-        if (!paidManuallyEdited) {
-          paidCtrl.text = payMode == PaymentMode.udhar
-              ? '0'
-              : paiseToDecimalString(totalP).replaceAll('.00', '');
-        }
         final paidP = parseRupeesToPaise(paidCtrl.text).clamp(0, totalP).toInt();
         final dueP = totalP - paidP;
         final services = appState.erp.services;
@@ -386,6 +391,7 @@ Future<void> showNewWorkOrderSheet(
                         feeCtrl.text = paiseToDecimalString(s.defaultFeePaise).replaceAll('.00', '');
                         govtCtrl.text = paiseToDecimalString(s.govtChallanPaise).replaceAll('.00', '');
                         paidManuallyEdited = false;
+                        syncPaidText();
                       }),
                     );
                   },
@@ -472,7 +478,7 @@ Future<void> showNewWorkOrderSheet(
                     controller: feeCtrl,
                     label: 'Shop Fee (₹)',
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    onChanged: (_) => setS(() {}),
+                    onChanged: (_) => setS(syncPaidText),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -482,7 +488,7 @@ Future<void> showNewWorkOrderSheet(
                     controller: govtCtrl,
                     label: 'Govt Challan (₹)',
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    onChanged: (_) => setS(() {}),
+                    onChanged: (_) => setS(syncPaidText),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -1263,6 +1269,21 @@ Future<void> showQuickBillSheet(
   ReceiptFormat receiptFormat = ReceiptFormat.a4;
   bool paidEdited = false;
 
+  void syncQuickBillPaid() {
+    if (paidEdited) return;
+    var sub = 0;
+    var tx = 0;
+    for (final it in items) {
+      sub += it.lineSubtotalPaise;
+      tx += it.lineTaxPaise;
+    }
+    final d = parseRupeesToPaise(discountCtrl.text).clamp(0, sub).toInt();
+    final tot = sub - d + tx;
+    paidCtrl.text = payMode == PaymentMode.udhar
+        ? '0'
+        : paiseToDecimalString(tot).replaceAll('.00', '');
+  }
+
   return _showErpSheet(
     context,
     builder: (ctx, c) => StatefulBuilder(
@@ -1275,11 +1296,6 @@ Future<void> showQuickBillSheet(
         }
         final disc = parseRupeesToPaise(discountCtrl.text).clamp(0, subtotal).toInt();
         final total = subtotal - disc + tax;
-        if (!paidEdited) {
-          paidCtrl.text = payMode == PaymentMode.udhar
-              ? '0'
-              : paiseToDecimalString(total).replaceAll('.00', '');
-        }
         final paid = parseRupeesToPaise(paidCtrl.text).clamp(0, total).toInt();
         final due = total - paid;
 
@@ -1316,6 +1332,7 @@ Future<void> showQuickBillSheet(
                         ),
                       );
                       paidEdited = false;
+                      syncQuickBillPaid();
                     }),
                   );
                 },
@@ -1338,6 +1355,7 @@ Future<void> showQuickBillSheet(
                         onPressed: () => setS(() {
                           items.removeAt(i);
                           paidEdited = false;
+                          syncQuickBillPaid();
                         }),
                       ),
                     ),
@@ -1403,7 +1421,7 @@ Future<void> showQuickBillSheet(
                     controller: discountCtrl,
                     label: 'Discount (₹)',
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    onChanged: (_) => setS(() {}),
+                    onChanged: (_) => setS(syncQuickBillPaid),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -1431,6 +1449,7 @@ Future<void> showQuickBillSheet(
                     onTap: () => setS(() {
                       payMode = m;
                       paidEdited = false;
+                      syncQuickBillPaid();
                     }),
                   ),
               ],
@@ -1637,66 +1656,86 @@ Future<void> showServiceRateSheet(
         ? paiseToDecimalString(existing.govtChallanPaise).replaceAll('.00', '')
         : '0',
   );
+  var selectedCat = existing?.category ?? kErpServiceCategories.first;
 
   return _showErpSheet(
     context,
-    builder: (ctx, c) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _sheetHandle(c),
-        Text(
-          existing == null ? 'Add CSC Service Rate' : 'Edit Service Rate',
-          style: AppType.title(c.ink).copyWith(fontSize: 20),
-        ),
-        const SizedBox(height: 12),
-        _erpInput(c, controller: enCtrl, label: 'Service Name (English) *'),
-        _erpInput(c, controller: hiCtrl, label: 'Hindi Name (optional)'),
-        Row(
-          children: [
-            Expanded(child: _erpInput(c, controller: codeCtrl, label: 'Short Code')),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _erpInput(
-                c,
-                controller: feeCtrl,
-                label: 'Shop Fee (₹)',
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    builder: (ctx, c) => StatefulBuilder(
+      builder: (ctx, setS) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _sheetHandle(c),
+          Text(
+            existing == null ? 'Add CSC Service Rate' : 'Edit Service Rate',
+            style: AppType.title(c.ink).copyWith(fontSize: 20),
+          ),
+          const SizedBox(height: 12),
+          Text('Category', style: AppType.caption(c.sub)),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final cat in kErpServiceCategories)
+                _choiceChip(
+                  c,
+                  label: cat,
+                  selected: selectedCat == cat,
+                  onTap: () => setS(() => selectedCat = cat),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _erpInput(c, controller: enCtrl, label: 'Service Name (English) *'),
+          _erpInput(c, controller: hiCtrl, label: 'Hindi Name (optional)'),
+          Row(
+            children: [
+              Expanded(child: _erpInput(c, controller: codeCtrl, label: 'Short Code')),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _erpInput(
+                  c,
+                  controller: feeCtrl,
+                  label: 'Shop Fee (₹)',
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _erpInput(
-                c,
-                controller: govtCtrl,
-                label: 'Govt Challan (₹)',
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _erpInput(
+                  c,
+                  controller: govtCtrl,
+                  label: 'Govt Challan (₹)',
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        AppBtn(
-          'Save Rate',
-          icon: Mdi.contentSaveOutline,
-          kind: BtnKind.accent,
-          onTap: () {
-            try {
-              appState.erp.upsertService(
-                id: existing?.id,
-                code: codeCtrl.text,
-                nameEn: enCtrl.text,
-                nameHi: hiCtrl.text,
-                defaultFeePaise: parseRupeesToPaise(feeCtrl.text),
-                govtChallanPaise: parseRupeesToPaise(govtCtrl.text),
-              );
-              Navigator.pop(ctx);
-              showErpToast(context, 'Service rate saved');
-            } catch (e) {
-              showErpToast(ctx, '$e', isError: true);
-            }
-          },
-        ),
-      ],
+            ],
+          ),
+          const SizedBox(height: 6),
+          AppBtn(
+            'Save Rate',
+            icon: Mdi.contentSaveOutline,
+            kind: BtnKind.accent,
+            onTap: () {
+              try {
+                appState.erp.upsertService(
+                  id: existing?.id,
+                  code: codeCtrl.text,
+                  nameEn: enCtrl.text,
+                  nameHi: hiCtrl.text,
+                  category: selectedCat,
+                  defaultFeePaise: parseRupeesToPaise(feeCtrl.text),
+                  govtChallanPaise: parseRupeesToPaise(govtCtrl.text),
+                );
+                Navigator.pop(ctx);
+                showErpToast(context, 'Service rate saved');
+              } catch (e) {
+                showErpToast(ctx, '$e', isError: true);
+              }
+            },
+          ),
+        ],
+      ),
     ),
   );
 }
@@ -1839,6 +1878,76 @@ Future<void> showAddBookmarkSheet(BuildContext context, AppState appState) {
           },
         ),
       ],
+    ),
+  );
+}
+
+/// 11. Collect Balance Due Against an Invoice
+Future<void> showCollectBillDueSheet(
+  BuildContext context,
+  AppState appState,
+  ErpInvoice invoice,
+) {
+  final amtCtrl = TextEditingController(
+    text: paiseToDecimalString(invoice.duePaise).replaceAll('.00', ''),
+  );
+  var mode = PaymentMode.cash;
+
+  return _showErpSheet(
+    context,
+    builder: (ctx, c) => StatefulBuilder(
+      builder: (ctx, setS) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _sheetHandle(c),
+          Text('Collect Bill Payment', style: AppType.title(c.ink).copyWith(fontSize: 20)),
+          const SizedBox(height: 4),
+          Text(
+            '${invoice.receiptNo} • ${invoice.customerName} • Due ${formatInr(invoice.duePaise, compactWhole: true)}',
+            style: AppType.small(c.sub),
+          ),
+          const SizedBox(height: 12),
+          _erpInput(
+            c,
+            controller: amtCtrl,
+            label: 'Receiving Amount (₹)',
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final m in [PaymentMode.cash, PaymentMode.upi, PaymentMode.bank])
+                _choiceChip(
+                  c,
+                  label: paymentModeLabel(m),
+                  selected: mode == m,
+                  onTap: () => setS(() => mode = m),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          AppBtn(
+            'Record Payment',
+            icon: Mdi.cashPlus,
+            kind: BtnKind.accent,
+            onTap: () {
+              try {
+                final p = parseRupeesToPaise(amtCtrl.text);
+                appState.erp.collectInvoiceBalance(
+                  invoiceId: invoice.id,
+                  addPaidPaise: p,
+                  paymentMode: mode,
+                );
+                Navigator.pop(ctx);
+                showErpToast(context, 'Payment recorded (${formatInr(p, compactWhole: true)})');
+              } catch (e) {
+                showErpToast(ctx, '$e', isError: true);
+              }
+            },
+          ),
+        ],
+      ),
     ),
   );
 }

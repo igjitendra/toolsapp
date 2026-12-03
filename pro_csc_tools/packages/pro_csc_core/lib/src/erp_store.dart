@@ -166,6 +166,25 @@ class ErpStore {
     return null;
   }
 
+  /// Looks up a customer by mobile number (normalizes whitespace/punctuation
+  /// and matches exact or trailing 10 digits for Indian mobile convenience).
+  ErpCustomer? customerByPhone(String phone) {
+    final digits = phone.replaceAll(RegExp(r'\D'), '');
+    if (digits.isEmpty) return null;
+    final tail10 = digits.length >= 10 ? digits.substring(digits.length - 10) : digits;
+    for (final c in _customers) {
+      if (c.deletedAt != null) continue;
+      final cDigits = c.phone.replaceAll(RegExp(r'\D'), '');
+      if (cDigits.isEmpty) continue;
+      final cTail10 =
+          cDigits.length >= 10 ? cDigits.substring(cDigits.length - 10) : cDigits;
+      if (cDigits == digits || (tail10.length == 10 && cTail10 == tail10)) {
+        return c;
+      }
+    }
+    return null;
+  }
+
   ErpCustomer addCustomer({
     required String name,
     String phone = '',
@@ -242,12 +261,14 @@ class ErpStore {
     required String code,
     required String nameEn,
     String nameHi = '',
+    String category = 'Government',
     required int defaultFeePaise,
     int govtChallanPaise = 0,
     int gstBps = 0,
     bool isActive = true,
   }) {
     if (nameEn.trim().isEmpty) failUser('Service name is required.');
+    final cleanCat = category.trim().isEmpty ? 'Government' : category.trim();
     final fee = defaultFeePaise < 0 ? 0 : defaultFeePaise;
     final govt = govtChallanPaise < 0 ? 0 : govtChallanPaise;
     final existingIdx = id == null ? -1 : _services.indexWhere((s) => s.id == id);
@@ -256,6 +277,7 @@ class ErpStore {
         code: code.trim().isEmpty ? _services[existingIdx].code : code.trim(),
         nameEn: nameEn.trim(),
         nameHi: nameHi.trim(),
+        category: cleanCat,
         defaultFeePaise: fee,
         govtChallanPaise: govt,
         gstBps: gstBps < 0 ? 0 : gstBps,
@@ -270,6 +292,7 @@ class ErpStore {
       code: code.trim().isEmpty ? 'CSC' : code.trim().toUpperCase(),
       nameEn: nameEn.trim(),
       nameHi: nameHi.trim(),
+      category: cleanCat,
       defaultFeePaise: fee,
       govtChallanPaise: govt,
       gstBps: gstBps < 0 ? 0 : gstBps,
@@ -591,6 +614,7 @@ class ErpStore {
       discountPaise: disc,
       taxPaise: tax,
       totalPaise: total,
+      initialPaidPaise: paid,
       paidPaise: paid,
       duePaise: due,
       paymentMode: due > 0 && paid == 0 ? PaymentMode.udhar : paymentMode,
@@ -648,6 +672,81 @@ class ErpStore {
     final idx = _invoices.indexWhere((i) => i.id == invoiceId);
     if (idx < 0) return;
     _invoices[idx] = _invoices[idx].copyWith(pdfPath: path);
+    _flush();
+  }
+
+  /// Records a payment against an invoice's due balance (Khata jama or counter payment)
+  /// and keeps any linked work order synchronized without double-counting cash collected.
+  void collectInvoiceBalance({
+    required String invoiceId,
+    required int addPaidPaise,
+    PaymentMode paymentMode = PaymentMode.cash,
+  }) {
+    if (addPaidPaise <= 0) failUser('Amount must be greater than zero.');
+    final idx = _invoices.indexWhere((i) => i.id == invoiceId && i.deletedAt == null);
+    if (idx < 0) failUser('Invoice not found.');
+    final inv = _invoices[idx];
+    if (inv.workOrderId != null) {
+      collectOrderBalance(
+        orderId: inv.workOrderId!,
+        addPaidPaise: addPaidPaise,
+        paymentMode: paymentMode,
+      );
+      return;
+    }
+    if (inv.duePaise <= 0) failUser('Bill is already paid in full.');
+    final applied = addPaidPaise > inv.duePaise ? inv.duePaise : addPaidPaise;
+    final nextPaid = (inv.paidPaise + applied).clamp(0, inv.totalPaise).toInt();
+    final now = DateTime.now().millisecondsSinceEpoch;
+
+    _invoices[idx] = ErpInvoice(
+      id: inv.id,
+      receiptNo: inv.receiptNo,
+      customerId: inv.customerId,
+      customerName: inv.customerName,
+      customerPhone: inv.customerPhone,
+      workOrderId: inv.workOrderId,
+      items: inv.items,
+      subtotalPaise: inv.subtotalPaise,
+      discountPaise: inv.discountPaise,
+      taxPaise: inv.taxPaise,
+      totalPaise: inv.totalPaise,
+      initialPaidPaise: inv.initialPaidPaise,
+      paidPaise: nextPaid,
+      duePaise: inv.totalPaise - nextPaid,
+      paymentMode: paymentMode,
+      pdfPath: inv.pdfPath,
+      issuedAt: inv.issuedAt,
+      deletedAt: inv.deletedAt,
+    );
+
+    if (inv.customerId != null) {
+      _khata.add(
+        ErpKhataEntry(
+          id: _nextId('kh'),
+          customerId: inv.customerId!,
+          invoiceId: inv.id,
+          entryType: KhataEntryType.creditPaid,
+          amountPaise: applied,
+          paymentMode: paymentMode,
+          note: 'Bill payment (${inv.receiptNo})',
+          entryAt: now,
+        ),
+      );
+      _recalcBalanceFor(inv.customerId!, now);
+    } else {
+      _cashEntries.add(
+        ErpCashEntry(
+          id: _nextId('cash'),
+          entryType: CashEntryType.manualIncome,
+          category: 'Counter',
+          title: 'Bill payment (${inv.receiptNo})',
+          amountPaise: applied,
+          paymentMode: paymentMode,
+          entryAt: now,
+        ),
+      );
+    }
     _flush();
   }
 
@@ -935,12 +1034,197 @@ class ErpStore {
     );
   }
 
+  /// Computes a strictly integer-paise financial, GST, payment-mode, and
+  /// top-service summary for invoices/khata/cashbook entries within `[startMs, endMs]`.
+  ErpPeriodReport periodReport({
+    required int startMs,
+    required int endMs,
+  }) {
+    var billsCount = 0;
+    var totalBilled = 0;
+    var totalCollected = 0;
+    var totalDue = 0;
+    var discount = 0;
+    var tax = 0;
+    var cash = 0;
+    var upi = 0;
+    var bank = 0;
+    var udhar = 0;
+
+    final serviceCounts = <String, int>{};
+    final serviceRev = <String, int>{};
+
+    void addByMode(PaymentMode mode, int amountPaise) {
+      if (amountPaise <= 0) return;
+      switch (mode) {
+        case PaymentMode.cash:
+          cash += amountPaise;
+        case PaymentMode.upi:
+          upi += amountPaise;
+        case PaymentMode.bank:
+          bank += amountPaise;
+        case PaymentMode.udhar:
+          udhar += amountPaise;
+      }
+    }
+
+    for (final inv in _invoices) {
+      if (inv.deletedAt != null) continue;
+      if (inv.issuedAt < startMs || inv.issuedAt > endMs) continue;
+      billsCount++;
+      totalBilled += inv.totalPaise;
+      totalDue += inv.duePaise;
+      discount += inv.discountPaise;
+      tax += inv.taxPaise;
+      totalCollected += inv.initialPaidPaise;
+      addByMode(inv.paymentMode, inv.initialPaidPaise);
+      if (inv.duePaise > 0) {
+        udhar += inv.duePaise;
+      }
+      for (final item in inv.items) {
+        final key = item.label.trim().isEmpty ? 'Service' : item.label.trim();
+        serviceCounts[key] = (serviceCounts[key] ?? 0) + item.qty;
+        serviceRev[key] = (serviceRev[key] ?? 0) + item.lineTotalPaise;
+      }
+    }
+
+    for (final k in _khata) {
+      if (k.deletedAt != null) continue;
+      if (k.entryAt < startMs || k.entryAt > endMs) continue;
+      if (k.entryType == KhataEntryType.creditPaid) {
+        totalCollected += k.amountPaise;
+        addByMode(k.paymentMode, k.amountPaise);
+      }
+    }
+
+    var expense = 0;
+    var manualIncome = 0;
+    var walletTopup = 0;
+    for (final c in _cashEntries) {
+      if (c.deletedAt != null) continue;
+      if (c.entryAt < startMs || c.entryAt > endMs) continue;
+      switch (c.entryType) {
+        case CashEntryType.expense:
+          expense += c.amountPaise;
+        case CashEntryType.manualIncome:
+          manualIncome += c.amountPaise;
+          addByMode(c.paymentMode, c.amountPaise);
+        case CashEntryType.walletTopup:
+          walletTopup += c.amountPaise;
+      }
+    }
+
+    final topServices = serviceRev.entries
+        .map(
+          (e) => ErpServiceUsageStat(
+            label: e.key,
+            count: serviceCounts[e.key] ?? 0,
+            revenuePaise: e.value,
+          ),
+        )
+        .toList()
+      ..sort((a, b) => b.revenuePaise.compareTo(a.revenuePaise));
+
+    final netCash = totalCollected + manualIncome - expense - walletTopup;
+
+    return ErpPeriodReport(
+      startMs: startMs,
+      endMs: endMs,
+      billsCount: billsCount,
+      totalBilledPaise: totalBilled,
+      totalCollectedPaise: totalCollected,
+      totalDuePaise: totalDue,
+      discountPaise: discount,
+      taxPaise: tax,
+      cashPaise: cash,
+      upiPaise: upi,
+      bankPaise: bank,
+      udharPaise: udhar,
+      expensePaise: expense,
+      manualIncomePaise: manualIncome,
+      walletTopupPaise: walletTopup,
+      netCashPaise: netCash,
+      topServices: topServices,
+    );
+  }
+
+  /// Exports a portable JSON backup snapshot of all ERP records (all money in integer paise).
+  String exportBackupJson() {
+    final payload = {
+      'app': 'ProCscTools-ERP',
+      'version': 1,
+      'exportedAt': DateTime.now().millisecondsSinceEpoch,
+      'idSeq': _idSeq,
+      'profile': profile.toJson(),
+      'customers': _customers.map((e) => e.toJson()).toList(),
+      'services': _services.map((e) => e.toJson()).toList(),
+      'orders': _orders.map((e) => e.toJson()).toList(),
+      'khata': _khata.map((e) => e.toJson()).toList(),
+      'invoices': _invoices.map((e) => e.toJson()).toList(),
+      'cashEntries': _cashEntries.map((e) => e.toJson()).toList(),
+      'reminders': _reminders.map((e) => e.toJson()).toList(),
+      'bookmarks': _bookmarks.map((e) => e.toJson()).toList(),
+    };
+    return const JsonEncoder.withIndent('  ').convert(payload);
+  }
+
+  /// Restores an ERP JSON backup created by [exportBackupJson] or raw `erp_db.json`.
+  void importBackupJson(String rawJson) {
+    final decoded = jsonDecode(rawJson);
+    if (decoded is! Map) failUser('Invalid backup file format.');
+    final map = decoded.cast<String, Object?>();
+    final hasAnySection = map.containsKey('profile') ||
+        map.containsKey('customers') ||
+        map.containsKey('invoices') ||
+        map.containsKey('orders');
+    if (!hasAnySection) {
+      failUser('Backup file does not contain ProCscTools ERP data.');
+    }
+
+    _idSeq = (map['idSeq'] as num?)?.toInt() ?? _idSeq;
+    if (map['profile'] is Map) {
+      profile = ErpShopProfile.fromJson(
+        (map['profile'] as Map).cast<String, Object?>(),
+      );
+    }
+    _customers = _decodeList(map['customers'], ErpCustomer.fromJson);
+    final decodedServices = _decodeList(map['services'], ErpServiceItem.fromJson);
+    _services = decodedServices.isEmpty ? _defaultServices() : decodedServices;
+    _orders = _decodeList(map['orders'], ErpWorkOrder.fromJson);
+    _khata = _decodeList(map['khata'], ErpKhataEntry.fromJson);
+    _invoices = _decodeList(map['invoices'], ErpInvoice.fromJson);
+    _cashEntries = _decodeList(map['cashEntries'], ErpCashEntry.fromJson);
+    _reminders = _decodeList(map['reminders'], ErpReminder.fromJson);
+    final decodedBookmarks = _decodeList(map['bookmarks'], ErpBookmark.fromJson);
+    _bookmarks = decodedBookmarks.isEmpty ? _defaultBookmarks() : decodedBookmarks;
+    _recomputeAllCustomerBalances();
+    _flush();
+  }
+
+  /// Clears transactional ERP records while optionally preserving shop profile and default rate card.
+  void resetAllData({bool keepProfile = true}) {
+    if (!keepProfile) {
+      profile = const ErpShopProfile();
+    }
+    _idSeq = 1;
+    _customers = [];
+    _orders = [];
+    _khata = [];
+    _invoices = [];
+    _cashEntries = [];
+    _reminders = [];
+    _services = _defaultServices();
+    _bookmarks = _defaultBookmarks();
+    _flush();
+  }
+
   static List<ErpServiceItem> _defaultServices() => const [
         ErpServiceItem(
           id: 'srv_caste',
           code: 'EDIST-CASTE',
           nameEn: 'Caste Certificate',
           nameHi: 'जाति प्रमाण पत्र',
+          category: 'Government',
           defaultFeePaise: 5000,
           govtChallanPaise: 1500,
         ),
@@ -949,6 +1233,7 @@ class ErpStore {
           code: 'EDIST-INC',
           nameEn: 'Income Certificate',
           nameHi: 'आय प्रमाण पत्र',
+          category: 'Government',
           defaultFeePaise: 5000,
           govtChallanPaise: 1500,
         ),
@@ -957,6 +1242,7 @@ class ErpStore {
           code: 'EDIST-DOM',
           nameEn: 'Domicile Certificate',
           nameHi: 'निवास प्रमाण पत्र',
+          category: 'Government',
           defaultFeePaise: 5000,
           govtChallanPaise: 1500,
         ),
@@ -965,6 +1251,7 @@ class ErpStore {
           code: 'PAN-NEW',
           nameEn: 'New PAN Card / Correction',
           nameHi: 'नया पैन कार्ड / सुधार',
+          category: 'Government',
           defaultFeePaise: 10000,
           govtChallanPaise: 10700,
         ),
@@ -973,6 +1260,7 @@ class ErpStore {
           code: 'PMJAY-KYC',
           nameEn: 'Ayushman Card e-KYC & Print',
           nameHi: 'आयुष्मान कार्ड केवाईसी / प्रिंट',
+          category: 'Insurance',
           defaultFeePaise: 5000,
           govtChallanPaise: 0,
         ),
@@ -981,6 +1269,7 @@ class ErpStore {
           code: 'NFSA-RC',
           nameEn: 'Ration Card Apply / Unit Add',
           nameHi: 'राशन कार्ड आवेदन / यूनिट',
+          category: 'Government',
           defaultFeePaise: 8000,
           govtChallanPaise: 0,
         ),
@@ -989,6 +1278,7 @@ class ErpStore {
           code: 'PMKISAN',
           nameEn: 'PM-KISAN e-KYC / Status',
           nameHi: 'पीएम किसान केवाईसी',
+          category: 'Government',
           defaultFeePaise: 4000,
           govtChallanPaise: 0,
         ),
@@ -997,6 +1287,7 @@ class ErpStore {
           code: 'UID-PVC',
           nameEn: 'Masked Aadhaar / PVC Print',
           nameHi: 'मास्क्ड आधार / पीवीसी प्रिंट',
+          category: 'Government',
           defaultFeePaise: 5000,
           govtChallanPaise: 0,
         ),
@@ -1005,6 +1296,7 @@ class ErpStore {
           code: 'PHOTO-SET',
           nameEn: 'Passport Photo Print (8/12 pcs)',
           nameHi: 'पासपोर्ट फोटो प्रिंट',
+          category: 'Other',
           defaultFeePaise: 5000,
           govtChallanPaise: 0,
         ),
@@ -1013,6 +1305,16 @@ class ErpStore {
           code: 'BBPS-BILL',
           nameEn: 'Electricity / Water / Gas Bill',
           nameHi: 'बिजली बिल / रिचार्ज',
+          category: 'Recharge',
+          defaultFeePaise: 2000,
+          govtChallanPaise: 0,
+        ),
+        ErpServiceItem(
+          id: 'srv_aeps_cash',
+          code: 'AEPS-DMT',
+          nameEn: 'AEPS Withdrawal / Money Transfer',
+          nameHi: 'एईपीएस निकासी / मनी ट्रांसफर',
+          category: 'Banking',
           defaultFeePaise: 2000,
           govtChallanPaise: 0,
         ),
@@ -1021,6 +1323,7 @@ class ErpStore {
           code: 'BHULEKH',
           nameEn: 'Khatauni / Land Record Copy',
           nameHi: 'खतौनी / भूलेख नकल',
+          category: 'Government',
           defaultFeePaise: 3000,
           govtChallanPaise: 1500,
         ),
@@ -1029,6 +1332,7 @@ class ErpStore {
           code: 'EPFO-CLAIM',
           nameEn: 'PF / UAN KYC & Withdrawal',
           nameHi: 'पीएफ निकासी / केवाईसी',
+          category: 'Banking',
           defaultFeePaise: 15000,
           govtChallanPaise: 0,
         ),

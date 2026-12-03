@@ -328,11 +328,20 @@ class ErpCustomer {
       );
 }
 
+const List<String> kErpServiceCategories = [
+  'Government',
+  'Banking',
+  'Insurance',
+  'Recharge',
+  'Other',
+];
+
 class ErpServiceItem {
   final String id;
   final String code;
   final String nameEn;
   final String nameHi;
+  final String category;
   final int defaultFeePaise;
   final int govtChallanPaise;
   final int gstBps;
@@ -343,6 +352,7 @@ class ErpServiceItem {
     required this.code,
     required this.nameEn,
     this.nameHi = '',
+    this.category = 'Government',
     required this.defaultFeePaise,
     this.govtChallanPaise = 0,
     this.gstBps = 0,
@@ -355,6 +365,7 @@ class ErpServiceItem {
     String? code,
     String? nameEn,
     String? nameHi,
+    String? category,
     int? defaultFeePaise,
     int? govtChallanPaise,
     int? gstBps,
@@ -365,6 +376,7 @@ class ErpServiceItem {
         code: code ?? this.code,
         nameEn: nameEn ?? this.nameEn,
         nameHi: nameHi ?? this.nameHi,
+        category: category ?? this.category,
         defaultFeePaise: defaultFeePaise ?? this.defaultFeePaise,
         govtChallanPaise: govtChallanPaise ?? this.govtChallanPaise,
         gstBps: gstBps ?? this.gstBps,
@@ -376,6 +388,7 @@ class ErpServiceItem {
         'code': code,
         'nameEn': nameEn,
         'nameHi': nameHi,
+        'category': category,
         'defaultFeePaise': defaultFeePaise,
         'govtChallanPaise': govtChallanPaise,
         'gstBps': gstBps,
@@ -387,6 +400,9 @@ class ErpServiceItem {
         code: (j['code'] as String?) ?? '',
         nameEn: (j['nameEn'] as String?) ?? '',
         nameHi: (j['nameHi'] as String?) ?? '',
+        category: (j['category'] as String?)?.isNotEmpty == true
+            ? (j['category'] as String)
+            : 'Government',
         defaultFeePaise: (j['defaultFeePaise'] as num?)?.toInt() ?? 0,
         govtChallanPaise: (j['govtChallanPaise'] as num?)?.toInt() ?? 0,
         gstBps: (j['gstBps'] as num?)?.toInt() ?? 0,
@@ -965,5 +981,57 @@ class ErpDailySummary {
     required this.netCashPaise,
     required this.totalOutstandingUdharPaise,
     required this.pendingRemindersCount,
+  });
+}
+
+class ErpServiceUsageStat {
+  final String label;
+  final int count;
+  final int revenuePaise;
+
+  const ErpServiceUsageStat({
+    required this.label,
+    required this.count,
+    required this.revenuePaise,
+  });
+}
+
+class ErpPeriodReport {
+  final int startMs;
+  final int endMs;
+  final int billsCount;
+  final int totalBilledPaise;
+  final int totalCollectedPaise;
+  final int totalDuePaise;
+  final int discountPaise;
+  final int taxPaise;
+  final int cashPaise;
+  final int upiPaise;
+  final int bankPaise;
+  final int udharPaise;
+  final int expensePaise;
+  final int manualIncomePaise;
+  final int walletTopupPaise;
+  final int netCashPaise;
+  final List<ErpServiceUsageStat> topServices;
+
+  const ErpPeriodReport({
+    required this.startMs,
+    required this.endMs,
+    required this.billsCount,
+    required this.totalBilledPaise,
+    required this.totalCollectedPaise,
+    required this.totalDuePaise,
+    required this.discountPaise,
+    required this.taxPaise,
+    required this.cashPaise,
+    required this.upiPaise,
+    required this.bankPaise,
+    required this.udharPaise,
+    required this.expensePaise,
+    required this.manualIncomePaise,
+    required this.walletTopupPaise,
+    required this.netCashPaise,
+    required this.topServices,
   });
 }

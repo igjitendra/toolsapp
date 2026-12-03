@@ -9,7 +9,7 @@
 | Tab Enum | Display Label | Layout | Target Screen | Status |
 |---|---|---|---|---|
 | `AppTab.tools` | `Home` | Hero Scan card, Recent files, Pinned tools, Quick tools | `HomeScreen` | **Live (`v3.0.0`)** |
-| `AppTab.erp` | `ERP` | CSC Shop Hub: Today Desk/Token Queue, Customers & Khata, Cashbook & UPI QR Receipts, Service Rate Card, Reminders & Portals | `ErpScreen` | **Live (`v3.1.0`)** |
+| `AppTab.erp` | `ERP` | Pro CSC Shop ERP Hub: Overview Dashboard (`+ New Bill POS` / Quick Actions / Payment Split), Bills & Date-Range Reports, Work Order Tokens, Customer Khata, Setup & JSON Backup | `ErpScreen` | **Live (`v3.1.0`)** |
 | `AppTab.allTools` | `Tools` (`All Tools` on desktop) | Live search, Category filter chips, Pin/Input filters, Grid/List toggle | `AllToolsScreen` | **Live (`v3.0.0`)** |
 | `AppTab.files` | `Files` | Folders, Saved PDFs/scans/receipts, Google Drive synced browser, Multi-select & export | `FilesScreen` | **Live (`v3.0.0`)** |
 | `AppTab.settings` | `Settings` | Theme (System/Light/Dark), OCR toggle, Google Drive sync, Storage, Privacy | `SettingsScreen` | **Live (`v3.0.0`)** |
@@ -41,7 +41,7 @@
 | `/csc/work-orders/:id` | `WorkOrderDetailScreen` | `workOrderId` | Fullscreen push | **Planned (`v3.1.0`)** |
 | `/csc/customers` | `CustomerCrmScreen` | `pickMode?` | Fullscreen push / picker | **Planned (`v3.1.0`)** |
 | `/csc/khata` | `KhataLedgerScreen` | `customerId?` | Fullscreen push | **Planned (`v3.2.0`)** |
-| `/csc/billing` | `BillingPosScreen` | `workOrderId?`, `customerId?` | Fullscreen push | **Planned (`v3.2.0`)** |
+| `/csc/billing` | `BillingPosScreen` (`billing_pos_screen.dart`) | `appState`, `onOpenViewer`, `initialCustomer?` | Fullscreen push | **Live (`v3.1.0`)** |
 | `/studio/pvc-card` | `PvcIdCardScreen` | `cardPreset` (`aadhaar/pan/voter/abha`) | Fullscreen studio push | **Planned (`v3.3.0`)** |
 | `/utilities/calculators` | `CalculatorsScreen` | `calcId` | Fullscreen push | **Planned (`v3.4.0`)** |
 | `/security/pin-lock` | `PinLockScreen` | `mode` (`unlock/setup/change`) | Fullscreen modal gate | **Planned (`v3.2.0`)** |

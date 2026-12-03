@@ -47,10 +47,26 @@ Future<Uint8List> buildErpReceiptPdf({
 }) async {
   final doc = pw.Document();
   final isThermal = format != ReceiptFormat.a4;
+  final hasQrCheck = profile.upiId.trim().isNotEmpty &&
+      (invoice.duePaise > 0 ? invoice.duePaise : invoice.totalPaise) > 0;
+  final estimatedThermalHeight = (290.0 +
+          invoice.items.length * 30.0 +
+          (hasQrCheck ? 115.0 : 0.0) +
+          (profile.receiptFooter.trim().isNotEmpty ? 42.0 : 0.0))
+      .clamp(340.0, 2400.0)
+      .toDouble();
   final pageFormat = switch (format) {
     ReceiptFormat.a4 => PdfPageFormat.a4,
-    ReceiptFormat.thermal80 => const PdfPageFormat(226.77, double.infinity, marginAll: 10),
-    ReceiptFormat.thermal58 => const PdfPageFormat(164.41, double.infinity, marginAll: 8),
+    ReceiptFormat.thermal80 => PdfPageFormat(
+        226.77,
+        estimatedThermalHeight,
+        marginAll: 10,
+      ),
+    ReceiptFormat.thermal58 => PdfPageFormat(
+        164.41,
+        estimatedThermalHeight + 30.0,
+        marginAll: 8,
+      ),
   };
 
   final baseSize = switch (format) {
@@ -295,8 +311,189 @@ Future<Uint8List> buildErpReceiptPdf({
           : const pw.EdgeInsets.symmetric(horizontal: 32, vertical: 28),
       build: (_) => pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+        mainAxisSize: pw.MainAxisSize.min,
         children: bodyChildren,
       ),
+    ),
+  );
+
+  return Uint8List.fromList(await doc.save());
+}
+
+/// Generates an A4 CSC Billing & Cashbook financial report PDF for any date range.
+Future<Uint8List> buildErpReportPdf({
+  required ErpPeriodReport report,
+  required ErpShopProfile profile,
+  required String periodLabel,
+  List<ErpInvoice> invoices = const [],
+}) async {
+  final doc = pw.Document();
+  final brandRed = PdfColor.fromHex('#B91C1C');
+  final softBg = PdfColor.fromHex('#FEF2F2');
+  final boldStyle = pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold);
+  final baseStyle = const pw.TextStyle(fontSize: 9.5);
+  final mutedStyle = pw.TextStyle(fontSize: 8.5, color: PdfColors.grey700);
+
+  String inr(int p) => formatInr(p, symbol: 'Rs. ');
+
+  pw.Widget statRow(String label, String val, {bool accent = false}) => pw.Padding(
+        padding: const pw.EdgeInsets.symmetric(vertical: 2.5),
+        child: pw.Row(
+          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+          children: [
+            pw.Text(_pdfSafe(label), style: baseStyle),
+            pw.Text(
+              _pdfSafe(val),
+              style: accent
+                  ? pw.TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: pw.FontWeight.bold,
+                      color: brandRed,
+                    )
+                  : boldStyle,
+            ),
+          ],
+        ),
+      );
+
+  doc.addPage(
+    pw.MultiPage(
+      pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.symmetric(horizontal: 32, vertical: 28),
+      build: (_) => [
+        pw.Container(
+          padding: const pw.EdgeInsets.all(14),
+          decoration: pw.BoxDecoration(
+            color: softBg,
+            border: pw.Border.all(color: brandRed, width: 1.2),
+            borderRadius: pw.BorderRadius.circular(8),
+          ),
+          child: pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text(
+                    _pdfSafe(profile.shopName),
+                    style: pw.TextStyle(
+                      fontSize: 16,
+                      fontWeight: pw.FontWeight.bold,
+                      color: brandRed,
+                    ),
+                  ),
+                  pw.SizedBox(height: 2),
+                  pw.Text(
+                    _pdfSafe('CSC Billing & Cashbook Report - $periodLabel'),
+                    style: boldStyle,
+                  ),
+                  if (profile.cscId.trim().isNotEmpty)
+                    pw.Text(_pdfSafe('CSC ID: ${profile.cscId}'), style: mutedStyle),
+                ],
+              ),
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.end,
+                children: [
+                  pw.Text(
+                    _pdfSafe('${erpDayKey(report.startMs)} to ${erpDayKey(report.endMs)}'),
+                    style: boldStyle,
+                  ),
+                  pw.Text(
+                    _pdfSafe('Generated: ${erpShortDateTime(DateTime.now().millisecondsSinceEpoch)}'),
+                    style: mutedStyle,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        pw.SizedBox(height: 14),
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Expanded(
+              child: pw.Container(
+                padding: const pw.EdgeInsets.all(10),
+                decoration: pw.BoxDecoration(
+                  border: pw.Border.all(color: PdfColors.grey300),
+                  borderRadius: pw.BorderRadius.circular(6),
+                ),
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text('INCOME & CASH SUMMARY', style: boldStyle),
+                    pw.Divider(color: PdfColors.grey300),
+                    statRow('Total Bills', '${report.billsCount}'),
+                    statRow('Total Billed', inr(report.totalBilledPaise)),
+                    statRow('Total Collected', inr(report.totalCollectedPaise), accent: true),
+                    statRow('Pending Udhar / Due', inr(report.totalDuePaise)),
+                    statRow('Discounts Given', inr(report.discountPaise)),
+                    statRow('GST Collected', inr(report.taxPaise)),
+                    statRow('Manual Income', inr(report.manualIncomePaise)),
+                    statRow('Shop Expenses', inr(report.expensePaise)),
+                    statRow('Wallet Top-ups', inr(report.walletTopupPaise)),
+                    pw.Divider(color: brandRed),
+                    statRow('Net Counter Cash', inr(report.netCashPaise), accent: true),
+                  ],
+                ),
+              ),
+            ),
+            pw.SizedBox(width: 12),
+            pw.Expanded(
+              child: pw.Container(
+                padding: const pw.EdgeInsets.all(10),
+                decoration: pw.BoxDecoration(
+                  border: pw.Border.all(color: PdfColors.grey300),
+                  borderRadius: pw.BorderRadius.circular(6),
+                ),
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text('PAYMENT MODE SPLIT', style: boldStyle),
+                    pw.Divider(color: PdfColors.grey300),
+                    statRow('Cash', inr(report.cashPaise)),
+                    statRow('UPI / QR', inr(report.upiPaise)),
+                    statRow('Bank / Card', inr(report.bankPaise)),
+                    statRow('Udhar (Credit)', inr(report.udharPaise)),
+                    pw.SizedBox(height: 10),
+                    pw.Text('TOP SERVICES', style: boldStyle),
+                    pw.Divider(color: PdfColors.grey300),
+                    if (report.topServices.isEmpty)
+                      pw.Text('No billed services in period.', style: mutedStyle)
+                    else
+                      for (final s in report.topServices.take(8))
+                        statRow('${s.label} (x${s.count})', inr(s.revenuePaise)),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (invoices.isNotEmpty) ...[
+          pw.SizedBox(height: 14),
+          pw.Text('RECENT BILLS IN PERIOD', style: boldStyle),
+          pw.SizedBox(height: 6),
+          pw.TableHelper.fromTextArray(
+            headerStyle: boldStyle,
+            cellStyle: baseStyle,
+            headerDecoration: pw.BoxDecoration(color: softBg),
+            headers: const ['Receipt', 'Date', 'Customer', 'Mode', 'Total', 'Paid', 'Due'],
+            data: [
+              for (final inv in invoices.take(40))
+                [
+                  _pdfSafe(inv.receiptNo),
+                  _pdfSafe(erpShortDateTime(inv.issuedAt)),
+                  _pdfSafe(inv.customerName),
+                  _pdfSafe(paymentModeLabel(inv.paymentMode)),
+                  _pdfSafe(inr(inv.totalPaise)),
+                  _pdfSafe(inr(inv.paidPaise)),
+                  _pdfSafe(inr(inv.duePaise)),
+                ],
+            ],
+          ),
+        ],
+      ],
     ),
   );
 
