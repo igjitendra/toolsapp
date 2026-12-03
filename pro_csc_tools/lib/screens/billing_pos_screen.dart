@@ -454,14 +454,14 @@ class _BillingPosScreenState extends State<BillingPosScreen> {
       );
 
       if (generatePdf) {
-        final outFile = await generateAndOpenReceiptPdf(
+        await generateAndOpenReceiptPdf(
           context,
-          widget.appState,
+          appState: widget.appState,
           invoice: inv,
           format: _receiptFmt,
           onOpenViewer: widget.onOpenViewer,
         );
-        if (mounted && outFile != null) {
+        if (mounted) {
           Navigator.of(context).pop(true);
         }
       } else if (shareWhatsApp) {
@@ -486,6 +486,7 @@ class _BillingPosScreenState extends State<BillingPosScreen> {
           msg.writeln('Balance Due: *${formatInr(inv.duePaise, compactWhole: true)}*');
         }
         await shareWhatsAppOrText(
+          context,
           phone: inv.customerPhone,
           message: msg.toString(),
         );
@@ -583,7 +584,7 @@ class _BillingPosScreenState extends State<BillingPosScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
                       color: c.accentSoft,
-                      borderRadius: BorderRadius.circular(AppRadii.pill),
+                      borderRadius: BorderRadius.circular(999),
                       border: Border.all(color: c.accent.withValues(alpha: 0.35)),
                     ),
                     child: Text(

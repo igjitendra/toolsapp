@@ -150,9 +150,10 @@ class _ErpScreenState extends State<ErpScreen> {
     try {
       final picked = await FilePicker.pickFile(type: FileType.any);
       if (picked == null) return;
-      String raw;
-      if (picked.bytes != null && picked.bytes!.isNotEmpty) {
-        raw = utf8.decode(picked.bytes!);
+      final String raw;
+      final bytes = await picked.xFile.readAsBytes();
+      if (bytes.isNotEmpty) {
+        raw = utf8.decode(bytes);
       } else if (picked.path != null && picked.path!.isNotEmpty) {
         raw = await File(picked.path!).readAsString();
       } else {
@@ -228,12 +229,12 @@ class _ErpScreenState extends State<ErpScreen> {
                 ),
                 TapBounce(
                   onTap: () => showShopProfileSheet(context, widget.appState),
-                  borderRadius: BorderRadius.circular(AppRadii.pill),
+                  borderRadius: BorderRadius.circular(999),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                     decoration: BoxDecoration(
                       color: c.surface,
-                      borderRadius: BorderRadius.circular(AppRadii.pill),
+                      borderRadius: BorderRadius.circular(999),
                       border: Border.all(color: c.lineStrong, width: 0.7),
                     ),
                     child: Row(
@@ -252,7 +253,7 @@ class _ErpScreenState extends State<ErpScreen> {
 
             // Dark Red Hero Summary
             GlowSurface(
-              colors: [c.hero, c.heroDeep],
+              colors: c.hero,
               radius: AppRadii.card,
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -280,7 +281,7 @@ class _ErpScreenState extends State<ErpScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                           decoration: BoxDecoration(
                             color: Colors.white.withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(AppRadii.pill),
+                            borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
                             'Collected ${formatInr(summary.collectedPaise, compactWhole: true)}',
@@ -547,7 +548,7 @@ class _ErpScreenState extends State<ErpScreen> {
                   leading: MdiIcon(Mdi.filePdfBox, size: 22, color: c.accent),
                   onTap: () => generateAndOpenReceiptPdf(
                     context,
-                    widget.appState,
+                    appState: widget.appState,
                     invoice: inv,
                     format: _receiptFmt,
                     onOpenViewer: widget.onOpenViewer,
@@ -830,7 +831,7 @@ class _ErpScreenState extends State<ErpScreen> {
                             icon: MdiIcon(Mdi.printerOutline, size: 19, color: c.accent),
                             onPressed: () => generateAndOpenReceiptPdf(
                               context,
-                              widget.appState,
+                              appState: widget.appState,
                               invoice: inv,
                               format: _receiptFmt,
                               onOpenViewer: widget.onOpenViewer,
@@ -850,6 +851,7 @@ class _ErpScreenState extends State<ErpScreen> {
                                 msg.writeln('Balance Due: ${formatInr(inv.duePaise, compactWhole: true)}');
                               }
                               shareWhatsAppOrText(
+                                context,
                                 phone: inv.customerPhone,
                                 message: msg.toString(),
                               );
@@ -950,7 +952,7 @@ class _ErpScreenState extends State<ErpScreen> {
       subtitle: '${o.customerName}${o.portalRefNo.isNotEmpty ? ' • Ref ${o.portalRefNo}' : ''}',
       value: o.duePaise > 0
           ? 'Due ${formatInr(o.duePaise, compactWhole: true)}'
-          : formatInr(o.totalPaise, compactWhole: true),
+          : formatInr(o.totalBillPaise, compactWhole: true),
       leading: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(color: sBg, borderRadius: BorderRadius.circular(8)),
@@ -959,9 +961,8 @@ class _ErpScreenState extends State<ErpScreen> {
       chevron: true,
       onTap: () => showWorkOrderDetailSheet(
         context,
-        widget.appState,
-        o,
-        onOpenScanner: widget.onOpenScanner,
+        appState: widget.appState,
+        orderId: o.id,
         onOpenViewer: widget.onOpenViewer,
       ),
     );
@@ -1063,7 +1064,11 @@ class _ErpScreenState extends State<ErpScreen> {
                     icon: MdiIcon(Mdi.receiptOutline, size: 19, color: c.accent),
                     onPressed: () => _openPos(customer: cust),
                   ),
-                  onTap: () => showCustomerKhataSheet(context, widget.appState, cust),
+                  onTap: () => showCustomerKhataSheet(
+                    context,
+                    appState: widget.appState,
+                    customerId: cust.id,
+                  ),
                 ),
             ],
           ),
