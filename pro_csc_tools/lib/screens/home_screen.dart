@@ -27,7 +27,6 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final _searchCtrl = TextEditingController();
-  int _section = -1;
 
   @override
   void dispose() {
@@ -58,116 +57,99 @@ class _HomeScreenState extends State<HomeScreen> {
         .where((s) => s.isNotEmpty)
         .toList();
     final searching = tokens.isNotEmpty;
-    final matchedTools = searching
-        ? allTools.where((t) => _matches('${t.title} ${t.desc}', tokens)).toList()
-        : allTools;
     final matchedFiles =
         searching ? files.where((f) => _matches(f.name, tokens)).toList() : <SavedFile>[];
-    final pinned = widget.appState.pinnedIds
-        .map(toolById)
-        .whereType<ToolDef>()
-        .toList();
-    final sections = [
-      for (var i = 0; i < toolSections.length; i++)
-        if (allTools.any((t) => t.section == i && t.id != 'scan')) i,
-    ];
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 140),
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text('ProCscTools', style: AppType.largeTitle(c.ink)),
+    return AppRefreshIndicator(
+      onRefresh: () => widget.appState.reloadWorkspace(),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 140),
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text('ProCscTools', style: AppType.largeTitle(c.ink)),
+              ),
+              HeaderReloadButton(
+                onReload: () => widget.appState.reloadWorkspace(),
+                busy: widget.appState.refreshing,
+                tooltip: 'Refresh Home',
+              ),
+              const SizedBox(width: 8),
+              HeaderScanButton(onTap: widget.onOpenScanner),
+            ],
+          ),
+          Text(
+            'Scan documents fast & access your recent files offline.',
+            style: AppType.small(c.sub),
+          ),
+          const SizedBox(height: 12),
+          AnimatedReloadBanner(
+            visible: widget.appState.refreshing,
+            label: 'Refreshing files & Drive sync…',
+          ),
+          SearchBox(
+            controller: _searchCtrl,
+            hint: 'Search recent & saved files…',
+            onChanged: (_) => setState(() {}),
+          ),
+          if (!searching) ...[
+            const SizedBox(height: 16),
+            _buildHeroCard(c, files),
+            SmoothReveal(
+              visible: files.isNotEmpty,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: _buildRecentPanel(files.take(6).toList()),
+              ),
             ),
-            HeaderScanButton(onTap: widget.onOpenScanner),
+            if (files.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 22),
+                child: EmptyState(
+                  graphic: const DocGlyph(DocKind.pdf),
+                  title: 'No recent documents yet',
+                  subtitle:
+                      'Tap Scan above to capture a document, or open All Tools to use all ${allTools.length} utilities.',
+                ),
+              ),
           ],
-        ),
-        Text(
-          '${allTools.length} tools. Everything runs offline on your device.',
-          style: AppType.small(c.sub),
-        ),
-        const SizedBox(height: 14),
-        SearchBox(
-          controller: _searchCtrl,
-          hint: 'Merge, split, compress, OCR, QR…',
-          onChanged: (_) => setState(() {}),
-        ),
-        if (!searching) ...[
-          const SizedBox(height: 16),
-          _buildHeroCard(c, files),
-          if (files.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            _buildRecentPanel(files.take(3).toList()),
-          ],
-          const SizedBox(height: 20),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
+          if (searching && matchedFiles.isNotEmpty) ...[
+            GroupLabel(
+              'Files · ${matchedFiles.length}',
+              actionLabel: 'All files',
+              onAction: () => widget.appState.setTab(AppTab.files),
+            ),
+            GroupCard(
               children: [
-                FilterChipPill('All tools', _section == -1, onTap: () => setState(() => _section = -1)),
-                for (final si in sections) ...[
-                  const SizedBox(width: 8),
-                  FilterChipPill(
-                    toolSections[si],
-                    _section == si,
-                    onTap: () => setState(() => _section = si),
+                for (final f in matchedFiles.take(10))
+                  ListRow(
+                    title: stemName(f.name),
+                    subtitle: '${formatSize(f.size)} · ${formatDate(f.modified)}',
+                    leading: DocGlyph(docKindOf(f.name)),
+                    onTap: () => _openSavedFile(f),
+                    trailing: IconButton(
+                      icon: MdiIcon(Mdi.shareVariantOutline, size: 18, color: c.accent),
+                      onPressed: () => PlatformFiles.shareFile(f.path, title: f.name),
+                    ),
                   ),
-                ],
               ],
             ),
-          ),
-        ],
-        if (matchedFiles.isNotEmpty) ...[
-          GroupLabel(
-            'Files',
-            actionLabel: 'All files',
-            onAction: () => widget.appState.setTab(AppTab.files),
-          ),
-          GroupCard(
-            children: [
-              for (final f in matchedFiles.take(5))
-                ListRow(
-                  title: stemName(f.name),
-                  subtitle: '${formatSize(f.size)} · ${formatDate(f.modified)}',
-                  leading: DocGlyph(docKindOf(f.name)),
-                  onTap: () => _openSavedFile(f),
-                  trailing: IconButton(
-                    icon: MdiIcon(Mdi.shareVariantOutline, size: 18, color: c.accent),
-                    onPressed: () => PlatformFiles.shareFile(f.path, title: f.name),
-                  ),
-                ),
-            ],
-          ),
-        ],
-        if (!searching && _section == -1 && pinned.isNotEmpty) ...[
-          GroupLabel('Pinned · ${pinned.length}'),
-          _buildToolGrid(c, pinned),
-        ],
-        for (var si = 0; si < toolSections.length; si++)
-          if (searching || _section == -1 || _section == si) ...[
-            if (matchedTools.where((t) => t.section == si && (searching || t.id != 'scan')).isNotEmpty) ...[
-              GroupLabel(
-                '${toolSections[si]} · ${matchedTools.where((t) => t.section == si && (searching || t.id != 'scan')).length}',
-              ),
-              _buildToolGrid(
-                c,
-                matchedTools
-                    .where((t) => t.section == si && (searching || t.id != 'scan'))
-                    .toList(),
-              ),
-            ],
           ],
-        if (matchedTools.isEmpty && matchedFiles.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 40),
-            child: Text(
-              'No tools or files match "${_searchCtrl.text.trim()}". Try "merge", "split" or "qr".',
-              style: AppType.body(c.sub),
-              textAlign: TextAlign.center,
+          if (searching && matchedFiles.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 40),
+              child: Text(
+                'No saved files match "${_searchCtrl.text.trim()}". Use the Tools tab to search tools.',
+                style: AppType.body(c.sub),
+                textAlign: TextAlign.center,
+              ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 

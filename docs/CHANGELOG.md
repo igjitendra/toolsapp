@@ -5,6 +5,11 @@ All notable changes to **ProCscTools** are documented in this file following [Ke
 ---
 
 ## [Unreleased]
+### Changed
+- **Clean Home Page + App-Wide Pull-to-Refresh & Reload Animations:**
+  - Removed the tools grid, category chips, and pinned tools list from `HomeScreen` (`home_screen.dart`); Home now cleanly displays the Dark Red Hero Scanner Card, saved-file search, and `Recent` files list while all `42` tools & pinned shortcuts live in `AllToolsScreen` (`all_tools_screen.dart`).
+  - Added `AppState.reloadWorkspace()` (`state.dart`) and reusable Dark Red refresh primitives in `kit.dart` (`AppRefreshIndicator`, spinning `HeaderReloadButton`, `AnimatedReloadBanner`), wired across `HomeScreen`, `ErpScreen`, `AllToolsScreen`, and `FilesScreen`.
+
 ### Fixed
 - **Release AOT Isolate Closure Fix Across All Studio Screens:** Moved `Isolate.run(...)` calls out of `State` instance methods into dedicated top-level isolate launcher functions across `ImageKbStudioScreen`, `PvcPrintStudioScreen`, `UtilityMakersScreen`, `PhotoSignJoinerScreen`, `ResumeBuilderScreen`, and `ImagesToPdfScreen` (matching `PassportPhotoScreen`) so release builds never capture `State` / `BuildContext` / `WidgetsFlutterBinding` (`Illegal argument in isolate message: object is unsendable`).
 

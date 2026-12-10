@@ -134,6 +134,14 @@ class _ErpScreenState extends State<ErpScreen> {
     }
   }
 
+  Future<void> _reloadErp() async {
+    await widget.appState.reloadWorkspace(syncDrive: false);
+    if (!mounted) return;
+    setState(() {
+      _generatedReport = _computeActiveReport(widget.appState.erp);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = PaletteScope.of(context);
@@ -150,9 +158,18 @@ class _ErpScreenState extends State<ErpScreen> {
     return Scaffold(
       backgroundColor: c.bg,
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-          children: [
+        child: AppRefreshIndicator(
+          onRefresh: _reloadErp,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+            children: [
+              AnimatedReloadBanner(
+                visible: widget.appState.refreshing,
+                label: 'Reloading ERP bills, khata & reports…',
+              ),
             // ── 1. Clean Hero Section (matches site structure cleanly in Dark Red)
             GlowSurface(
               colors: c.hero,
@@ -195,6 +212,12 @@ class _ErpScreenState extends State<ErpScreen> {
                       ),
                     ),
                     const SizedBox(width: 10),
+                    HeaderReloadButton(
+                      onReload: _reloadErp,
+                      busy: widget.appState.refreshing,
+                      tooltip: 'Reload ERP',
+                    ),
+                    const SizedBox(width: 8),
                     TapBounce(
                       onTap: () => widget.appState.setTheme(
                         c.dark ? ThemePref.light : ThemePref.dark,
@@ -291,6 +314,7 @@ class _ErpScreenState extends State<ErpScreen> {
                 onOpenViewer: widget.onOpenViewer,
               ),
           ],
+          ),
         ),
       ),
     );

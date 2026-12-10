@@ -139,32 +139,51 @@ class _AllToolsScreenState extends State<AllToolsScreen> {
   Widget build(BuildContext context) {
     final c = PaletteScope.of(context);
     final items = _filteredTools();
+    final pinnedTools = widget.appState.pinnedIds
+        .map(toolById)
+        .whereType<ToolDef>()
+        .toList();
     final hasActiveFilters = _searchCtrl.text.trim().isNotEmpty ||
         _selectedCategory != -1 ||
         _filter != _ToolFilter.all;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 140),
-      children: [
-        Row(
-          children: [
-            Expanded(child: Text('All Tools', style: AppType.largeTitle(c.ink))),
-            HeaderScanButton(onTap: widget.onOpenScanner),
-          ],
+    return AppRefreshIndicator(
+      onRefresh: () => widget.appState.reloadWorkspace(syncDrive: false),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
         ),
-        Text(
-          hasActiveFilters
-              ? 'Showing ${items.length} of ${allTools.length} tools'
-              : '${allTools.length} tools across ${toolSections.length} categories',
-          style: AppType.small(c.sub),
-        ),
-        const SizedBox(height: 14),
-        SearchBox(
-          controller: _searchCtrl,
-          hint: 'Search tools, categories, PDF, OCR, QR…',
-          onChanged: (_) => setState(() {}),
-        ),
-        const SizedBox(height: 16),
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 140),
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text('All Tools', style: AppType.largeTitle(c.ink))),
+              HeaderReloadButton(
+                onReload: () => widget.appState.reloadWorkspace(syncDrive: false),
+                busy: widget.appState.refreshing,
+                tooltip: 'Refresh Tools',
+              ),
+              const SizedBox(width: 8),
+              HeaderScanButton(onTap: widget.onOpenScanner),
+            ],
+          ),
+          Text(
+            hasActiveFilters
+                ? 'Showing ${items.length} of ${allTools.length} tools'
+                : '${allTools.length} tools across ${toolSections.length} categories',
+            style: AppType.small(c.sub),
+          ),
+          const SizedBox(height: 10),
+          AnimatedReloadBanner(
+            visible: widget.appState.refreshing,
+            label: 'Reloading tools & pinned shortcuts…',
+          ),
+          SearchBox(
+            controller: _searchCtrl,
+            hint: 'Search tools, categories, PDF, OCR, QR…',
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 16),
 
         // ── Category selector ──
         Text('CATEGORY', style: AppType.caption(c.sub)),
@@ -270,7 +289,11 @@ class _AllToolsScreenState extends State<AllToolsScreen> {
               ),
             ],
           )
-        else if (_sort == _ToolSort.category && _selectedCategory == -1)
+        else if (_sort == _ToolSort.category && _selectedCategory == -1) ...[
+          if (!hasActiveFilters && pinnedTools.isNotEmpty) ...[
+            GroupLabel('Pinned · ${pinnedTools.length}'),
+            _buildSectionItems(c, pinnedTools),
+          ],
           for (var si = 0; si < toolSections.length; si++) ...[
             if (items.any((t) => t.section == si)) ...[
               GroupLabel(
@@ -281,10 +304,11 @@ class _AllToolsScreenState extends State<AllToolsScreen> {
                 items.where((t) => t.section == si).toList(),
               ),
             ],
-          ]
-        else
+          ],
+        ] else
           _buildSectionItems(c, items),
-      ],
+        ],
+      ),
     );
   }
 

@@ -930,3 +930,174 @@ Future<bool> showConfirmDialog(
   );
   return res ?? false;
 }
+
+/// Dark Red native pull-to-refresh wrapper matching ProCscTools palette tokens.
+class AppRefreshIndicator extends StatelessWidget {
+  final Future<void> Function() onRefresh;
+  final Widget child;
+
+  const AppRefreshIndicator({
+    super.key,
+    required this.onRefresh,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PaletteScope.of(context);
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      color: c.accent,
+      backgroundColor: c.surface,
+      strokeWidth: 2.6,
+      displacement: 44,
+      child: child,
+    );
+  }
+}
+
+/// Tactile spinning reload button for app headers (triggers refresh + rotates cleanly).
+class HeaderReloadButton extends StatefulWidget {
+  final Future<void> Function() onReload;
+  final bool busy;
+  final String tooltip;
+
+  const HeaderReloadButton({
+    super.key,
+    required this.onReload,
+    this.busy = false,
+    this.tooltip = 'Refresh',
+  });
+
+  @override
+  State<HeaderReloadButton> createState() => _HeaderReloadButtonState();
+}
+
+class _HeaderReloadButtonState extends State<HeaderReloadButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  bool _localBusy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 700),
+    );
+    if (widget.busy) _ctrl.repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant HeaderReloadButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final active = widget.busy || _localBusy;
+    if (active && !_ctrl.isAnimating) {
+      _ctrl.repeat();
+    } else if (!active && _ctrl.isAnimating) {
+      _ctrl.stop();
+      _ctrl.animateTo(0, duration: const Duration(milliseconds: 180));
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleTap() async {
+    if (_localBusy || widget.busy) return;
+    setState(() => _localBusy = true);
+    _ctrl.repeat();
+    try {
+      await widget.onReload();
+    } finally {
+      if (mounted) {
+        setState(() => _localBusy = false);
+        if (!widget.busy) {
+          _ctrl.stop();
+          _ctrl.animateTo(0, duration: const Duration(milliseconds: 180));
+        }
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PaletteScope.of(context);
+    final active = widget.busy || _localBusy;
+    return Tooltip(
+      message: widget.tooltip,
+      child: TapBounce(
+        scaleTo: 0.9,
+        borderRadius: BorderRadius.circular(999),
+        onTap: _handleTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          width: 38,
+          height: 38,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: active ? c.accentSoft : c.surface,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: active ? c.accent : c.lineStrong,
+              width: 0.9,
+            ),
+          ),
+          child: RotationTransition(
+            turns: _ctrl,
+            child: MdiIcon(
+              Mdi.sync,
+              size: 19,
+              color: active ? c.accent : c.ink,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Subtle animated reloading/syncing status bar with smooth reveal entrance.
+class AnimatedReloadBanner extends StatelessWidget {
+  final bool visible;
+  final String label;
+
+  const AnimatedReloadBanner({
+    super.key,
+    required this.visible,
+    this.label = 'Refreshing workspace…',
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PaletteScope.of(context);
+    return SmoothReveal(
+      visible: visible,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: c.accentSoft,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: c.accent.withValues(alpha: 0.3), width: 0.8),
+        ),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 15,
+              height: 15,
+              child: CircularProgressIndicator(strokeWidth: 2, color: c.accent),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(label, style: AppType.label(c.accent)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -23,6 +23,7 @@ class AppState extends ChangeNotifier {
   ToolDraft? currentDraft;
   bool scanSearchable = true;
   bool initialized = false;
+  bool refreshing = false;
 
   Future<void> init() async {
     final supportDir = await getApplicationSupportDirectory();
@@ -90,4 +91,26 @@ class AppState extends ChangeNotifier {
   }
 
   void refresh() => notifyListeners();
+
+  /// Reloads storage preferences, ERP data, and optional Google Drive sync with
+  /// a minimum beat so pull-to-refresh & reload spinners animate smoothly.
+  Future<void> reloadWorkspace({bool syncDrive = true}) async {
+    if (refreshing) return;
+    refreshing = true;
+    notifyListeners();
+    try {
+      final minWait = Future<void>.delayed(const Duration(milliseconds: 360));
+      pinnedIds = storage.readPins();
+      currentDraft = storage.readDraft();
+      scanSearchable = storage.readScanSearchable();
+      erp.load();
+      if (syncDrive && backup.state.enabled) {
+        await backup.syncNow();
+      }
+      await minWait;
+    } finally {
+      refreshing = false;
+      notifyListeners();
+    }
+  }
 }

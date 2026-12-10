@@ -83,6 +83,23 @@ class _FilesScreenState extends State<FilesScreen> {
     }
   }
 
+  Future<void> _refreshFiles() async {
+    if (_place == _Place.device) {
+      await _scanDevice();
+      return;
+    }
+    if (_place == _Place.drive && widget.appState.backup.state.enabled) {
+      try {
+        await widget.appState.backup.syncNow();
+        await widget.appState.backup.list();
+      } catch (e) {
+        if (mounted) setState(() => _driveError = e.toString());
+      }
+      return;
+    }
+    await widget.appState.reloadWorkspace(syncDrive: false);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = PaletteScope.of(context);
@@ -98,10 +115,18 @@ class _FilesScreenState extends State<FilesScreen> {
 
     final activeFolderName =
         _place == _Place.drive ? _driveFolder : (_place == _Place.device ? null : folder?.name);
+    final reloading = widget.appState.refreshing ||
+        _scanningDevice ||
+        widget.appState.backup.syncing;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 140),
-      children: [
+    return AppRefreshIndicator(
+      onRefresh: _refreshFiles,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 140),
+        children: [
         if (activeFolderName != null) ...[
           TapBounce(
             onTap: () => setState(() {
@@ -127,6 +152,12 @@ class _FilesScreenState extends State<FilesScreen> {
           Row(
             children: [
               Expanded(child: Text('Files', style: AppType.largeTitle(c.ink))),
+              HeaderReloadButton(
+                onReload: _refreshFiles,
+                busy: reloading,
+                tooltip: 'Refresh Files',
+              ),
+              const SizedBox(width: 8),
               HeaderScanButton(onTap: widget.onOpenScanner),
             ],
           ),
@@ -170,6 +201,14 @@ class _FilesScreenState extends State<FilesScreen> {
           ),
         ],
         const SizedBox(height: 12),
+        AnimatedReloadBanner(
+          visible: reloading,
+          label: _place == _Place.device
+              ? 'Scanning device PDFs…'
+              : (_place == _Place.drive
+                  ? 'Syncing Google Drive files…'
+                  : 'Refreshing saved files…'),
+        ),
         SearchBox(
           controller: _searchCtrl,
           hint: _place == _Place.device ? 'Search PDFs on device…' : 'Search files…',
@@ -182,7 +221,8 @@ class _FilesScreenState extends State<FilesScreen> {
           _buildDeviceBody(c)
         else
           _buildDriveBody(c),
-      ],
+        ],
+      ),
     );
   }
 
