@@ -222,16 +222,6 @@ Future<Uint8List> buildErpReceiptPdf({
         ],
       ),
     ),
-                _pdfSafe([
-                  if (profile.phone.trim().isNotEmpty) 'Ph: ${profile.phone.trim()}',
-                  if (profile.gstin.trim().isNotEmpty) 'GSTIN: ${profile.gstin.trim()}',
-                ].join(' | ')),
-                style: mutedStyle,
-              ),
-            ),
-        ],
-      ),
-    ),
     pw.SizedBox(height: isThermal ? 6 : 12),
 
     // Receipt Metadata
