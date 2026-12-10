@@ -16,15 +16,12 @@ import '../app/state.dart';
 import '../app/theme.dart';
 import '../engine/platform_services.dart';
 
-class _ImageKbWorkerArgs {
-  final Uint8List bytes;
-  final ImageKbOptions opts;
-
-  const _ImageKbWorkerArgs(this.bytes, this.opts);
-}
-
-Future<ProcessedImageResult> _isolateProcessImageKb(_ImageKbWorkerArgs args) =>
-    processImageForKbAndPreset(args.bytes, opts: args.opts);
+// Top-level isolate launcher prevents capturing `State` / `BuildContext` / `WidgetsFlutterBinding` in release AOT builds.
+Future<ProcessedImageResult> _isolateProcessImageKb(
+  Uint8List bytes,
+  ImageKbOptions opts,
+) =>
+    Isolate.run(() => processImageForKbAndPreset(bytes, opts: opts));
 
 class _QueuedImageItem {
   final String name;
@@ -283,9 +280,7 @@ class _ImageKbStudioScreenState extends State<ImageKbStudioScreen> {
     final ticket = ++_renderTicket;
     setState(() => _rendering = true);
     try {
-      final res = await Isolate.run(
-        () => _isolateProcessImageKb(_ImageKbWorkerArgs(item.bytes, item.opts)),
-      );
+      final res = await _isolateProcessImageKb(item.bytes, item.opts);
       if (!mounted || ticket != _renderTicket || idx >= _items.length) return;
       setState(() {
         _items[idx] = _items[idx].copyWith(result: res);
@@ -392,10 +387,8 @@ class _ImageKbStudioScreenState extends State<ImageKbStudioScreen> {
     if (cur == null) return;
     setState(() => _saving = true);
     try {
-      final ProcessedImageResult res = cur.result ??
-          await Isolate.run(
-            () => _isolateProcessImageKb(_ImageKbWorkerArgs(cur.bytes, cur.opts)),
-          );
+      final ProcessedImageResult res =
+          cur.result ?? await _isolateProcessImageKb(cur.bytes, cur.opts);
       final base = p.basenameWithoutExtension(cur.name);
       final stem = '${base}_${res.widthPx}x${res.heightPx}_${res.sizeKb.round()}kb';
       final file = widget.appState.storage.freeFile(stem, res.ext, _outDir);
@@ -432,9 +425,7 @@ class _ImageKbStudioScreenState extends State<ImageKbStudioScreen> {
     try {
       for (var i = 0; i < _items.length; i++) {
         final item = _items[i];
-        final res = await Isolate.run(
-          () => _isolateProcessImageKb(_ImageKbWorkerArgs(item.bytes, item.opts)),
-        );
+        final res = await _isolateProcessImageKb(item.bytes, item.opts);
         final stem = '${p.basenameWithoutExtension(item.name)}_${res.widthPx}x${res.heightPx}';
         final file = widget.appState.storage.freeFile(stem, res.ext, _outDir);
         await file.writeAsBytes(res.bytes, flush: true);

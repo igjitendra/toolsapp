@@ -5,6 +5,9 @@ All notable changes to **ProCscTools** are documented in this file following [Ke
 ---
 
 ## [Unreleased]
+### Fixed
+- **Release AOT Isolate Closure Fix Across All Studio Screens:** Moved `Isolate.run(...)` calls out of `State` instance methods into dedicated top-level isolate launcher functions across `ImageKbStudioScreen`, `PvcPrintStudioScreen`, `UtilityMakersScreen`, `PhotoSignJoinerScreen`, `ResumeBuilderScreen`, and `ImagesToPdfScreen` (matching `PassportPhotoScreen`) so release builds never capture `State` / `BuildContext` / `WidgetsFlutterBinding` (`Illegal argument in isolate message: object is unsendable`).
+
 ### Added
 - **Notebook Name Stickers, Job Cover Letter & AgriStack Farmer Directory (`notebookSticker`, `coverLetter`, `farmerDirectory` — 40th–42nd Live Tools from `procsc-astro`):**
   - Added pure-Dart engine in `pro_csc_tools/packages/pro_csc_core/lib/src/utility_makers_ops.dart` (`buildNotebookStickerPng`, `buildNotebookStickerSheetPdf`, `composeCoverLetter`, `buildCoverLetterPdfBytes`, `farmerRegistryPortals`, `filterFarmerPortals`).

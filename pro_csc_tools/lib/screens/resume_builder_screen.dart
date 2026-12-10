@@ -14,8 +14,9 @@ import '../app/state.dart';
 import '../app/theme.dart';
 import '../engine/platform_services.dart';
 
+// Top-level isolate launcher prevents capturing `State` / `BuildContext` in AOT builds.
 Future<Uint8List> _isolateBuildResumePdf(ResumeDocument doc) =>
-    buildResumePdfBytes(doc);
+    Isolate.run(() => buildResumePdfBytes(doc));
 
 class ResumeBuilderScreen extends StatefulWidget {
   final AppState appState;
@@ -327,7 +328,7 @@ class _ResumeBuilderScreenState extends State<ResumeBuilderScreen> {
     setState(() => _busy = true);
     try {
       saveResumeDraft(_resumesDraftDir, _doc);
-      final bytes = await Isolate.run(() => _isolateBuildResumePdf(_doc));
+      final bytes = await _isolateBuildResumePdf(_doc);
       final baseTitle = _doc.sections
           .expand((s) => s.fields)
           .firstWhere(

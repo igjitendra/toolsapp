@@ -16,14 +16,15 @@ import '../engine/platform_services.dart';
 
 enum UtilityMakerMode { stickers, coverLetter, farmerPortals }
 
+// Top-level isolate launchers prevent capturing `State` / `BuildContext` in AOT builds.
 Future<Uint8List> _isolateBuildStickerPng(NotebookStickerData d) =>
-    Future.value(buildNotebookStickerPng(d));
+    Isolate.run(() => buildNotebookStickerPng(d));
 
 Future<Uint8List> _isolateBuildStickerPdf(NotebookStickerData d) =>
-    buildNotebookStickerSheetPdf(d);
+    Isolate.run(() => buildNotebookStickerSheetPdf(d));
 
 Future<Uint8List> _isolateBuildCoverLetterPdf(CoverLetterData d) =>
-    buildCoverLetterPdfBytes(d);
+    Isolate.run(() => buildCoverLetterPdfBytes(d));
 
 class UtilityMakersScreen extends StatefulWidget {
   final AppState appState;
@@ -202,7 +203,7 @@ class _UtilityMakersScreenState extends State<UtilityMakersScreen> {
     try {
       final data = _currentSticker();
       if (asPdf) {
-        final bytes = await Isolate.run(() => _isolateBuildStickerPdf(data));
+        final bytes = await _isolateBuildStickerPdf(data);
         final f = widget.appState.storage.freeFile('Notebook_Stickers_A4', 'pdf', _outDir);
         await f.writeAsBytes(bytes, flush: true);
         widget.appState.storage.notifyChanged();
@@ -210,7 +211,7 @@ class _UtilityMakersScreenState extends State<UtilityMakersScreen> {
         setState(() => _busy = false);
         widget.onOpenViewer(f.path, p.basename(f.path));
       } else {
-        final bytes = await Isolate.run(() => _isolateBuildStickerPng(data));
+        final bytes = await _isolateBuildStickerPng(data);
         final f = widget.appState.storage.freeFile('Name_Sticker', 'png', _outDir);
         await f.writeAsBytes(bytes, flush: true);
         widget.appState.storage.notifyChanged();
@@ -234,7 +235,7 @@ class _UtilityMakersScreenState extends State<UtilityMakersScreen> {
     setState(() => _busy = true);
     try {
       final data = _currentCoverLetter();
-      final bytes = await Isolate.run(() => _isolateBuildCoverLetterPdf(data));
+      final bytes = await _isolateBuildCoverLetterPdf(data);
       final f = widget.appState.storage.freeFile('Cover_Letter', 'pdf', _outDir);
       await f.writeAsBytes(bytes, flush: true);
       widget.appState.storage.notifyChanged();

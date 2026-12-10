@@ -42,6 +42,10 @@ class _BuildImagesArgs {
   });
 }
 
+// Top-level isolate launcher prevents capturing `State` / `BuildContext` in AOT builds.
+Future<Uint8List> _isolateBuildImagesPdf(_BuildImagesArgs args) =>
+    Isolate.run(() => _buildImagesPdfWorker(args));
+
 Future<Uint8List> _buildImagesPdfWorker(_BuildImagesArgs args) {
   return buildImagesPdfFromItems(
     [
@@ -194,7 +198,7 @@ class _ImagesToPdfScreenState extends State<ImagesToPdfScreen> {
         margin: _margin,
         quality: _quality,
       );
-      final pdfBytes = await Isolate.run(() => _buildImagesPdfWorker(args));
+      final pdfBytes = await _isolateBuildImagesPdf(args);
       if (!mounted) return;
 
       final rawName = _nameCtrl.text

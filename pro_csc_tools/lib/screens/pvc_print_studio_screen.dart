@@ -14,18 +14,18 @@ import '../app/state.dart';
 import '../app/theme.dart';
 import '../engine/platform_services.dart';
 
-class _PvcSheetWorkerArgs {
-  final List<PvcCardPair> pairs;
-  final PvcSheetOptions opts;
+// Top-level isolate launchers prevent capturing `State` / `BuildContext` in AOT builds.
+Future<Uint8List> _isolateBuildPvcPdf(
+  List<PvcCardPair> pairs,
+  PvcSheetOptions opts,
+) =>
+    Isolate.run(() => buildPvcPrintSheetPdfBytes(pairs, opts));
 
-  const _PvcSheetWorkerArgs(this.pairs, this.opts);
-}
-
-Future<Uint8List> _isolateBuildPvcPdf(_PvcSheetWorkerArgs args) =>
-    buildPvcPrintSheetPdfBytes(args.pairs, args.opts);
-
-Future<List<Uint8List>> _isolateBuildPvcJpegs(_PvcSheetWorkerArgs args) =>
-    buildPvcPrintSheetJpegs(args.pairs, args.opts);
+Future<List<Uint8List>> _isolateBuildPvcJpegs(
+  List<PvcCardPair> pairs,
+  PvcSheetOptions opts,
+) =>
+    Isolate.run(() => buildPvcPrintSheetJpegs(pairs, opts));
 
 class PvcPrintStudioScreen extends StatefulWidget {
   final AppState appState;
@@ -295,9 +295,10 @@ class _PvcPrintStudioScreenState extends State<PvcPrintStudioScreen> {
       _statusMsg = null;
     });
     try {
-      final args = _PvcSheetWorkerArgs(List.of(_pairs), _opts);
+      final pairsCopy = List<PvcCardPair>.of(_pairs);
+      final optsCopy = _opts;
       if (asPdf) {
-        final bytes = await Isolate.run(() => _isolateBuildPvcPdf(args));
+        final bytes = await _isolateBuildPvcPdf(pairsCopy, optsCopy);
         final stem = _opts.whatsappFullPageMode
             ? 'WA_Doc_Clean'
             : 'PVC_Sheet_${_opts.paper == PvcSheetPaper.photo4x6 ? '4x6' : 'A4'}';
@@ -316,7 +317,7 @@ class _PvcPrintStudioScreenState extends State<PvcPrintStudioScreen> {
           widget.onOpenViewer(outFile.path, name);
         }
       } else {
-        final jpgPages = await Isolate.run(() => _isolateBuildPvcJpegs(args));
+        final jpgPages = await _isolateBuildPvcJpegs(pairsCopy, optsCopy);
         String? lastPath;
         for (var i = 0; i < jpgPages.length; i++) {
           final outFile = widget.appState.storage.freeFile(

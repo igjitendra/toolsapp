@@ -14,19 +14,18 @@ import '../app/state.dart';
 import '../app/theme.dart';
 import '../engine/platform_services.dart';
 
-class _JoinWorkerArgs {
-  final Uint8List photoBytes;
-  final Uint8List signBytes;
-  final PhotoSignOptions opts;
-
-  const _JoinWorkerArgs(this.photoBytes, this.signBytes, this.opts);
-}
-
-JoinedPhotoSignResult _runJoinIsolate(_JoinWorkerArgs args) =>
-    joinPhotoAndSignatureBytes(
-      photoBytes: args.photoBytes,
-      signatureBytes: args.signBytes,
-      opts: args.opts,
+// Top-level isolate launcher prevents capturing `State` / `BuildContext` in AOT builds.
+Future<JoinedPhotoSignResult> _isolateJoinPhotoSign(
+  Uint8List photoBytes,
+  Uint8List signBytes,
+  PhotoSignOptions opts,
+) =>
+    Isolate.run(
+      () => joinPhotoAndSignatureBytes(
+        photoBytes: photoBytes,
+        signatureBytes: signBytes,
+        opts: opts,
+      ),
     );
 
 class PhotoSignJoinerScreen extends StatefulWidget {
@@ -190,10 +189,10 @@ class _PhotoSignJoinerScreenState extends State<PhotoSignJoinerScreen> {
       _errorMsg = null;
     });
     try {
-      final result = await Isolate.run(
-        () => _runJoinIsolate(
-          _JoinWorkerArgs(_photoBytes!, _signBytes!, _opts),
-        ),
+      final result = await _isolateJoinPhotoSign(
+        _photoBytes!,
+        _signBytes!,
+        _opts,
       );
 
       String? savedPath;
