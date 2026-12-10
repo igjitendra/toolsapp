@@ -375,7 +375,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         for (final o in openOrders.take(2))
           ListRow(
-            title: '${o.tokenNumber} · ${o.serviceName}',
+            title: '${o.tokenNumber} · ${o.title}',
             subtitle: '${o.customerName} · ${o.status.name}',
             value: o.duePaise > 0 ? 'Due ${formatInr(o.duePaise, compactWhole: true)}' : 'Paid',
             onTap: () => widget.appState.openErpSection('khata'),
