@@ -684,6 +684,7 @@ class ToolArtTile extends StatelessWidget {
       'imageKbStudio' => Mdi.resize,
       'resumeBuilder' => Mdi.fileDocumentOutline,
       'pvcPrintStudio' => Mdi.printerOutline,
+      'cscCalculators' => Mdi.chartBar,
       'workflow' => Mdi.tuneVariant,
       _ => Mdi.filePdfBox,
     };

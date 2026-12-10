@@ -9,6 +9,7 @@ import 'app/kit.dart';
 import 'app/state.dart';
 import 'app/theme.dart';
 import 'screens/all_tools_screen.dart';
+import 'screens/calculators_screen.dart';
 import 'screens/consent_screen.dart';
 import 'screens/erp_screen.dart';
 import 'screens/files_screen.dart';
@@ -286,6 +287,12 @@ class _MainShell extends StatelessWidget {
             },
           ),
         ),
+      );
+      return;
+    }
+    if (id == 'cscCalculators') {
+      Navigator.of(context).push(
+        _smoothSlideRoute(CalculatorsScreen(appState: appState)),
       );
       return;
     }

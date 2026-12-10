@@ -20,13 +20,13 @@
 | 7 | **CSC Customer & Work Desk** | 0 | 10 | 10 |
 | 8 | **CSC Billing, Khata & Cashbook** | 0 | 10 | 10 |
 | 9 | **Govt Form & Portal Helpers** | 0 | 8 | 8 |
-| 10 | **Calculators & Indian Converters** | 0 | 10 | 10 |
+| 10 | **Calculators & Indian Converters** | 1 | 9 | 10 |
 | 11 | **Templates, Makers & Shop Utilities** | 0 | 6 | 6 |
-| — | **TOTAL** | **38** | **72** | **110** |
+| — | **TOTAL** | **39** | **71** | **110** |
 
 ---
 
-## Category 0–6: Current Live 38 Tools (`v3.1+` Verified)
+## Category 0–7: Current Live 39 Tools (`v3.1+` Verified)
 
 *(Exact `id` and `section` match `pro_csc_tools/packages/pro_csc_core/lib/src/backend.dart`.)*
 
@@ -70,6 +70,7 @@
 | 5 | `comparePdfs` | Compare PDFs | `pdfs` | Unified text diff viewer | **Live (`v3.0`)** |
 | 5 | `qrGeneratorStudio` | QR & UPI Generator | `images` | Pure-Dart `qr` + `image` + `pdf` (URL/UPI/WiFi/vCard/Text, Logo, PNG/SVG/PDF Poster) | **Live (`v3.0+`)** |
 | 6 | `workflow` | PDF Workflow Builder | `pdf` | Sequential pure-Dart chain engine | **Live (`v3.0`)** |
+| 7 | `cscCalculators` | CSC Calculators Suite | `images` | Pure-Dart `calculator_ops.dart` (Exam Age Cutoff, GST integer-paise CGST/SGST/IGST, Loan EMI + Yearly Amortization, CGPA ↔ %, Marks Percentage, Date Diff + Working Days) | **Live (`v3.1.0`)** |
 
 ---
 

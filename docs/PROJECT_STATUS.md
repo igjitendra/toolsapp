@@ -22,7 +22,8 @@
 
 | Module | Live (`v3.0.0`) | Next Target (`v3.1+`) | Notes |
 |---|---|---|---|
-| **38-Tool PDF / Image / QR / ID / CV / PVC Core** | **Complete** | Add remaining 72 CSC tools (`FEATURES.md`) | Verified via `pro_csc_core_test.dart`; includes `qrGeneratorStudio`, `cscIdCardMaker`, `photoSignJoiner`, `imageKbStudio` (`image_kb_ops.dart`), `resumeBuilder`, and `pvcPrintStudio` (`pvc_print_ops.dart`) |
+| **39-Tool PDF / Image / QR / ID / CV / PVC / Calc Core** | **Complete** | Add remaining 71 CSC tools (`FEATURES.md`) | Verified via `pro_csc_core_test.dart`; includes `qrGeneratorStudio`, `cscIdCardMaker`, `photoSignJoiner`, `imageKbStudio`, `resumeBuilder`, `pvcPrintStudio`, and `cscCalculators` (`calculator_ops.dart`) |
+| **CSC Calculators Suite (`cscCalculators`)** | **Complete** | — | Live `CalculatorsScreen` (Exam Age Cutoff + Min/Max eligibility, GST Exclusive/Inclusive CGST+SGST/IGST in integer paise, Loan EMI + Principal/Interest bar + Amortization table, CGPA↔% + Subject builder, Marks %, Date Diff + Mon-Fri/Mon-Sat workdays) |
 | **PAN & Image KB Studio (`imageKbStudio`)** | **Complete** | — | Live `ImageKbStudioScreen` (NSDL/UTI PAN, SSC/IBPS/UPSC presets, `px`/`cm`/`mm`/`inch` @ 96/200/300 DPI + JFIF patch, binary target KB compression, crop/rotate/flip, signature paper cleanup, tone/sharpen, Name+DOP strip, JPG/PNG/PDF + batch) |
 | **PVC & Multi-ID Print Studio** | **Complete** | — | Live `PvcPrintStudioScreen` (Password-PDF e-Aadhaar/PAN unlock + crop, Multi-ID CR-80 `85.6×53.98mm` grid on A4/4×6, Inkjet Mirror Tray mode, WhatsApp full-page shadow clean & B&W filter, PDF & JPG sheet export) |
 | **CSC Resume & CV Builder Studio** | **Complete** | — | Live `ResumeBuilderScreen` (9 reorderable Indian biodata sections + custom sections, Passport Photo + Finger Signature Pad, Classic/Modern/Minimal ATS templates, offline Customer Drafts, multi-page A4 vector PDF) |

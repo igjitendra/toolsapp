@@ -63,6 +63,7 @@ class _AllToolsScreenState extends State<AllToolsScreen> {
     'imageKbStudio',
     'resumeBuilder',
     'pvcPrintStudio',
+    'cscCalculators',
     'workflow',
   };
 

@@ -6,6 +6,10 @@ All notable changes to **ProCscTools** are documented in this file following [Ke
 
 ## [Unreleased]
 ### Added
+- **CSC Calculators Suite (`cscCalculators` — 39th Live Tool from `procsc-astro`):**
+  - Added pure-Dart calculation engine in `pro_csc_tools/packages/pro_csc_core/lib/src/calculator_ops.dart` (`calculateExamAge`, `calculateDateDifference`, `calculateGstPaise`, `calculateLoanEmi`, `calculatePercentage`, `calculateCgpa`) strictly adhering to `DOMAIN_RULES.md` integer-paise monetary precision (reusing `formatInr`, `parseRupeesToPaise`, `computeTaxPaise`, `splitCgstSgst` from `erp_models.dart`).
+  - Added Section `7` (`CSC Utilities`) and `cscCalculators` in `backend.dart`, plus comprehensive unit tests in `pro_csc_core_test.dart`.
+  - Built native Dark Red `CalculatorsScreen` (`calculators_screen.dart`) with `GlowSurface` live result card, Copy/Share summary actions, 6-calculator selector chips, and interactive amortization/CGPA subject builders.
 - **PAN & Image KB Studio (`imageKbStudio` — 38th Live Tool from `procsc-astro`):**
   - Added pure-Dart engine in `pro_csc_tools/packages/pro_csc_core/lib/src/image_kb_ops.dart` (`ExamImagePreset`, `examImagePresets`, `unitToPx`, `pxToUnit`, `patchJpegJfifDpi`, `processImageForKbAndPreset`) unifying NSDL/UTI PAN, SSC/IBPS/UPSC presets, `px`/`cm`/`mm`/`inch` dimension conversion, binary JPEG target-KB compression with optional gentle downscale, adaptive signature paper whitening, 3×3 unsharp sharpening, Name+DOP strip, and JPG/PNG/PDF output.
   - Registered `imageKbStudio` in `backend.dart` (`ToolDef` + `_excludedWorkflowIds`) and added unit tests in `pro_csc_core_test.dart`.

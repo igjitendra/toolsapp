@@ -111,6 +111,7 @@ const List<String> toolSections = [
   'Protect & shrink',
   'Convert & compare',
   'Automate',
+  'CSC Utilities',
 ];
 
 const _squeezeOpt = SegOpt(
@@ -174,6 +175,7 @@ const Set<String> _excludedWorkflowIds = {
   'resumeBuilder',
   'pvcPrintStudio',
   'imageKbStudio',
+  'cscCalculators',
 };
 
 List<ToolDef> workflowStepTools() =>
@@ -1137,5 +1139,18 @@ final List<ToolDef> allTools = [
           .toList();
       return runWorkflow(b, files, steps);
     },
+  ),
+
+  // ── 7: CSC Utilities ──
+  ToolDef(
+    id: 'cscCalculators',
+    section: 7,
+    title: 'CSC Calculators Suite',
+    desc:
+        'Exam Age Cutoff, GST Tax (CGST/SGST/IGST), Loan EMI & Amortization, CGPA↔%, Percentage & Working Days.',
+    cta: 'Open Calculators',
+    doing: 'Calculating',
+    input: ToolInputKind.images,
+    run: (_, __, ___) async => failUser('Open CSC Calculators Suite from Tools.'),
   ),
 ];

@@ -45,7 +45,7 @@
 | `/csc/khata` | `KhataLedgerScreen` | `customerId?` | Fullscreen push | **Planned (`v3.2.0`)** |
 | `/csc/billing` | `BillingPosScreen` (`billing_pos_screen.dart`) | `appState`, `onOpenViewer`, `initialCustomer?` | Fullscreen push | **Live (`v3.1.0`)** |
 | `/studio/pvc-card` | `PvcIdCardScreen` | `cardPreset` (`aadhaar/pan/voter/abha`) | Fullscreen studio push | **Planned (`v3.3.0`)** |
-| `/utilities/calculators` | `CalculatorsScreen` | `calcId` | Fullscreen push | **Planned (`v3.4.0`)** |
+| `/utilities/calculators` | `CalculatorsScreen` (`calculators_screen.dart`) | `appState` | Fullscreen push (`_smoothSlideRoute`) | **Live (`v3.1.0`)** |
 | `/security/pin-lock` | `PinLockScreen` | `mode` (`unlock/setup/change`) | Fullscreen modal gate | **Planned (`v3.2.0`)** |
 
 ---

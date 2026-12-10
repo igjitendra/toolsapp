@@ -391,15 +391,16 @@ void main() {
     expect(crop![2], lessThan(0.95));
   });
 
-  test('tool catalog has 38 tools and workflow chains steps', () async {
-    expect(allTools.length, 38);
-    expect(allTools.map((t) => t.id).toSet().length, 38);
+  test('tool catalog has 39 tools and workflow chains steps', () async {
+    expect(allTools.length, 39);
+    expect(allTools.map((t) => t.id).toSet().length, 39);
     expect(toolById('passportPhoto')?.section, 0);
     expect(toolById('cscIdCardMaker')?.section, 0);
     expect(toolById('photoSignJoiner')?.section, 0);
     expect(toolById('imageKbStudio')?.section, 0);
     expect(toolById('resumeBuilder')?.section, 0);
     expect(toolById('pvcPrintStudio')?.section, 0);
+    expect(toolById('cscCalculators')?.section, 7);
     expect(toolById('qrGeneratorStudio')?.section, 5);
 
     final stepsCatalog = workflowStepTools();
@@ -1349,6 +1350,60 @@ void main() {
     );
     expect(sscPdf.ext, 'pdf');
     expect(utf8.decode(sscPdf.bytes.sublist(0, 5), allowMalformed: true), '%PDF-');
+  });
+
+  test('CSC Calculators Suite: Age cutoff, Date diff, GST paise split, Loan EMI & CGPA', () {
+    expect(toolById('cscCalculators'), isNotNull);
+
+    // 1. Exam Age & Cutoff
+    final age = calculateExamAge(
+      DateTime(1998, 5, 15),
+      DateTime(2026, 8, 1),
+      minAgeYears: 18,
+      maxAgeYears: 30,
+    );
+    expect(age.years, 28);
+    expect(age.months, 2);
+    expect(age.days, 17);
+    expect(age.eligibilityStatus, 'Eligible');
+
+    // 2. Date difference & working days (Mon 7..Sun 13 Dec 2026 = 7 days inclusive -> 5 Mon-Fri, 6 Mon-Sat, 1 Sun)
+    final diff = calculateDateDifference(DateTime(2026, 12, 7), DateTime(2026, 12, 13));
+    expect(diff.totalDays, 6);
+    expect(diff.workingDaysMonFri, 5);
+    expect(diff.workingDaysMonSat, 6);
+    expect(diff.sundaysCount, 1);
+
+    // 3. GST Exclusive & Inclusive strictly integer paise (₹1,000 + 18% -> ₹1,180; CGST+SGST == GST)
+    final gstEx = calculateGstPaise(amountPaise: 100000, gstRateBps: 1800, inclusive: false);
+    expect(gstEx.netBasePaise, 100000);
+    expect(gstEx.gstPaise, 18000);
+    expect(gstEx.cgstPaise + gstEx.sgstPaise, gstEx.gstPaise);
+    expect(gstEx.totalGrossPaise, 118000);
+
+    final gstInc = calculateGstPaise(amountPaise: 118000, gstRateBps: 1800, inclusive: true, interState: true);
+    expect(gstInc.netBasePaise, 100000);
+    expect(gstInc.igstPaise, 18000);
+
+    // 4. Loan EMI schedule (₹1,00,000 @ 12% for 12 months -> closes at 0 paise)
+    final emi = calculateLoanEmi(principalPaise: 10000000, annualRateBps: 1200, tenureMonths: 12);
+    expect(emi.emiPaise, inInclusiveRange(888000, 889000));
+    expect(emi.yearlySchedule.length, 1);
+    expect(emi.yearlySchedule.last.closingBalancePaise, 0);
+
+    // 5. Percentage & CGPA
+    final pct = calculatePercentage(mode: PercentageMode.marksScore, a: 450, b: 600);
+    expect(pct.primaryValue, closeTo(75.0, 0.01));
+    expect(pct.divisionBadge, contains('Distinction'));
+
+    final cgpa = calculateCgpa(
+      subjects: const [
+        CgpaSubject(name: 'Math', credits: 4, gradePoint: 9.0),
+        CgpaSubject(name: 'CS', credits: 4, gradePoint: 10.0),
+      ],
+    );
+    expect(cgpa.cgpa, closeTo(9.5, 0.01));
+    expect(cgpa.equivalentPercent, closeTo(90.25, 0.01));
   });
 
   test('QR Studio payload builders, PNG, SVG, and Poster PDF exports work offline', () async {
