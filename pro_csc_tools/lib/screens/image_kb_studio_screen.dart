@@ -392,7 +392,7 @@ class _ImageKbStudioScreenState extends State<ImageKbStudioScreen> {
     if (cur == null) return;
     setState(() => _saving = true);
     try {
-      final res = cur.result ??
+      final ProcessedImageResult res = cur.result ??
           await Isolate.run(
             () => _isolateProcessImageKb(_ImageKbWorkerArgs(cur.bytes, cur.opts)),
           );
@@ -532,11 +532,13 @@ class _ImageKbStudioScreenState extends State<ImageKbStudioScreen> {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: [
         GlowSurface(
+          colors: c.hero,
           radius: 22,
-          padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
               Row(
                 children: [
                   Container(
@@ -598,6 +600,7 @@ class _ImageKbStudioScreenState extends State<ImageKbStudioScreen> {
                 ],
               ),
             ],
+          ),
           ),
         ),
         const GroupLabel('Popular CSC Portal Presets'),
