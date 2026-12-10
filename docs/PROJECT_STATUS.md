@@ -22,7 +22,8 @@
 
 | Module | Live (`v3.0.0`) | Next Target (`v3.1+`) | Notes |
 |---|---|---|---|
-| **36-Tool PDF / Image / QR / ID / CV Core** | **Complete** | Add remaining 73 CSC tools (`FEATURES.md`) | Verified via `pro_csc_core_test.dart`; includes `qrGeneratorStudio`, `cscIdCardMaker`, `photoSignJoiner`, and `resumeBuilder` (`resume_ops.dart`) |
+| **37-Tool PDF / Image / QR / ID / CV / PVC Core** | **Complete** | Add remaining 72 CSC tools (`FEATURES.md`) | Verified via `pro_csc_core_test.dart`; includes `qrGeneratorStudio`, `cscIdCardMaker`, `photoSignJoiner`, `resumeBuilder`, and `pvcPrintStudio` (`pvc_print_ops.dart`) |
+| **PVC & Multi-ID Print Studio** | **Complete** | — | Live `PvcPrintStudioScreen` (Password-PDF e-Aadhaar/PAN unlock + crop, Multi-ID CR-80 `85.6×53.98mm` grid on A4/4×6, Inkjet Mirror Tray mode, WhatsApp full-page shadow clean & B&W filter, PDF & JPG sheet export) |
 | **CSC Resume & CV Builder Studio** | **Complete** | — | Live `ResumeBuilderScreen` (9 reorderable Indian biodata sections + custom sections, Passport Photo + Finger Signature Pad, Classic/Modern/Minimal ATS templates, offline Customer Drafts, multi-page A4 vector PDF) |
 | **Photo & Signature Joiner Studio** | **Complete** | — | Live `PhotoSignJoinerScreen` (14+ exam presets + custom px, crop/rotate, finger draw signature pad, paper whiten, `20–50%` split, solid/dashed/dotted rounded borders, Name+DOP, PNG/JPG KB target) |
 | **CSC ID Card Maker Studio** | **Complete** | — | Live `IdCardStudioScreen` (App Dark-Red Native UI, `GlowSurface` Hero, Front/Back 3D Flip, Landscape/Portrait CR-80 `8.6×5.4 cm`, 5 ProCsc card themes, Photo + Touch Signature Pad/Upload, QR + Code128-B Barcode, PNG Front/Back, 2-page CR-80 PDF & A4 Print Sheet PDF) |

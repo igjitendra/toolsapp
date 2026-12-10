@@ -682,6 +682,7 @@ class ToolArtTile extends StatelessWidget {
       'qrGeneratorStudio' => Mdi.qrcode,
       'photoSignJoiner' => Mdi.imageMultipleOutline,
       'resumeBuilder' => Mdi.fileDocumentOutline,
+      'pvcPrintStudio' => Mdi.printerOutline,
       'workflow' => Mdi.tuneVariant,
       _ => Mdi.filePdfBox,
     };

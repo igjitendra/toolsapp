@@ -391,13 +391,14 @@ void main() {
     expect(crop![2], lessThan(0.95));
   });
 
-  test('tool catalog has 36 tools and workflow chains steps', () async {
-    expect(allTools.length, 36);
-    expect(allTools.map((t) => t.id).toSet().length, 36);
+  test('tool catalog has 37 tools and workflow chains steps', () async {
+    expect(allTools.length, 37);
+    expect(allTools.map((t) => t.id).toSet().length, 37);
     expect(toolById('passportPhoto')?.section, 0);
     expect(toolById('cscIdCardMaker')?.section, 0);
     expect(toolById('photoSignJoiner')?.section, 0);
     expect(toolById('resumeBuilder')?.section, 0);
+    expect(toolById('pvcPrintStudio')?.section, 0);
     expect(toolById('qrGeneratorStudio')?.section, 5);
 
     final stepsCatalog = workflowStepTools();
@@ -1247,6 +1248,48 @@ void main() {
 
     deleteResumeDraft(tmp, 'cust_ramesh');
     expect(listResumeDrafts(tmp), isEmpty);
+  });
+
+  test('PVC & Multi-ID Print Studio imposes CR-80 cards, mirror tray & WA full-page PDF/JPG', () async {
+    expect(toolById('pvcPrintStudio'), isNotNull);
+    final frontBytes = _samplePng(w: 240, h: 150);
+    final backBytes = _samplePng(w: 240, h: 150);
+
+    final pairs = [
+      PvcCardPair(
+        id: 'c1',
+        preset: PvcCardPreset.aadhaar,
+        label: 'Aadhaar',
+        front: PvcCardFace(sourceBytes: frontBytes, filter: PvcToneFilter.crispColor),
+        back: PvcCardFace(sourceBytes: backBytes, filter: PvcToneFilter.cleanDocBW),
+        copies: 3,
+      ),
+      PvcCardPair(
+        id: 'c2',
+        preset: PvcCardPreset.pan,
+        label: 'PAN',
+        front: PvcCardFace(sourceBytes: frontBytes, mirrorH: true),
+        copies: 1,
+      ),
+    ];
+
+    // 3 pairs * 2 + 1 = 7 faces fits cleanly on 1 A4 sheet (up to 10 CR-80 faces)
+    final placedA4 = computePvcSheetLayout(pairs, const PvcSheetOptions(paper: PvcSheetPaper.a4));
+    expect(placedA4.length, 7);
+    expect(placedA4.every((e) => e.pageIndex == 0), isTrue);
+
+    final pdfA4 = await buildPvcPrintSheetPdfBytes(
+      pairs,
+      const PvcSheetOptions(paper: PvcSheetPaper.a4, mirrorAll: true),
+    );
+    expect(utf8.decode(pdfA4.sublist(0, 5), allowMalformed: true), '%PDF-');
+
+    final jpgs4x6 = await buildPvcPrintSheetJpegs(
+      [pairs.first.copyWith(copies: 1)],
+      const PvcSheetOptions(paper: PvcSheetPaper.photo4x6, cutMarks: PvcCutMarks.cornerTicks),
+    );
+    expect(jpgs4x6.length, 1);
+    expect(img.decodeJpg(jpgs4x6.first), isNotNull);
   });
 
   test('QR Studio payload builders, PNG, SVG, and Poster PDF exports work offline', () async {

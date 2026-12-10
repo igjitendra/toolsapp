@@ -36,6 +36,7 @@
 | 0 | `passportPhoto` | Passport Photo Print | `images` | `PassportWorkingImage` flood/brush studio + PDF/300DPI JPG | **Live (`v3.0`)** |
 | 0 | `photoSignJoiner` | Photo & Sign Joiner | `images` | Pure-Dart `photo_sign_ops.dart` (14+ exam presets, crop/rotate, signature pad & paper whiten, dashed/dotted/rounded borders, target KB PNG/JPG) | **Live (`v3.1.0`)** |
 | 0 | `resumeBuilder` | CSC Resume & CV Builder | `images` | Pure-Dart `resume_ops.dart` (`ResumeDocument` 9 biodata sections + custom sections, Passport Photo, Drawn Signature, Classic/Modern/Minimal ATS templates, Draft Store & multi-page A4 vector PDF) | **Live (`v3.1.0`)** |
+| 0 | `pvcPrintStudio` | PVC & Multi-ID Print Studio | `images` | Pure-Dart `pvc_print_ops.dart` (`cr80WidthMm` `85.6×53.98mm`, Aadhaar/PAN/Voter/Ayushman/WA Doc, locked PDF auto-unlock & page render, mirror PVC tray, Crisp Color & Clean B&W filters, A4/4×6 PDF & high-DPI JPG) | **Live (`v3.1.0`)** |
 | 0 | `cscIdCardMaker` | CSC ID Card Maker | `images` | Pure-Dart `id_card_ops.dart` (Code128-B + QR + Signature PNG + 5 ProCsc Card Styles + CR-80 PNG/PDF + A4 Sheet) | **Live (`v3.0+`)** |
 | 1 | `merge` | Merge PDFs | `pdfs` | PDFBox lossless / pdfrx | **Live (`v3.0`)** |
 | 1 | `alternate` | Alternate & Mix PDF | `pdfs` | PDFBox lossless / pdfrx | **Live (`v3.0`)** |

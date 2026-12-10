@@ -33,6 +33,7 @@
 | `/passport-studio` | `PassportPhotoScreen` (`passport_photo_screen.dart`) | `appState`, `onOpenViewer`, `onOpenFiles` | Fullscreen studio push | **Live** |
 | `/studio/photo-sign-joiner` | `PhotoSignJoinerScreen` (`photo_sign_joiner_screen.dart`) | `appState`, `onOpenViewer`, `onOpenFiles` | Fullscreen studio push (`_smoothSlideRoute`) | **Live** |
 | `/studio/resume-builder` | `ResumeBuilderScreen` (`resume_builder_screen.dart`) | `appState`, `onOpenViewer`, `onOpenFiles` | Fullscreen studio push (`_smoothSlideRoute`) | **Live** |
+| `/studio/pvc-print` | `PvcPrintStudioScreen` (`pvc_print_studio_screen.dart`) | `appState`, `onOpenViewer`, `onOpenFiles` | Fullscreen studio push (`_smoothSlideRoute`) | **Live** |
 | `/studio/csc-id-card` | `IdCardStudioScreen` (`id_card_studio_screen.dart`) | `appState`, `onOpenViewer`, `onOpenFiles` | Fullscreen studio push (`_smoothSlideRoute`) | **Live** |
 | `/studio/images-to-pdf` | `ImagesToPdfScreen` (`images_to_pdf_screen.dart`) | `appState`, `onOpenViewer`, `onOpenFiles` | Fullscreen studio push (`_smoothSlideRoute`) | **Live** |
 | `/studio/qr-generator` | `QrStudioScreen` (`qr_studio_screen.dart`) | `appState`, `onOpenViewer`, `onOpenFiles`, `onOpenQrStampTool` | Fullscreen studio push (`_smoothSlideRoute`) | **Live** |

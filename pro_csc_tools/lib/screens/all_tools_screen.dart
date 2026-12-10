@@ -61,6 +61,7 @@ class _AllToolsScreenState extends State<AllToolsScreen> {
     'qrGeneratorStudio',
     'photoSignJoiner',
     'resumeBuilder',
+    'pvcPrintStudio',
     'workflow',
   };
 

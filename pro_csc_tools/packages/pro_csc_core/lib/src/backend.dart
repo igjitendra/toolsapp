@@ -172,6 +172,7 @@ const Set<String> _excludedWorkflowIds = {
   'cscIdCardMaker',
   'photoSignJoiner',
   'resumeBuilder',
+  'pvcPrintStudio',
 };
 
 List<ToolDef> workflowStepTools() =>
@@ -288,6 +289,17 @@ final List<ToolDef> allTools = [
     doing: 'Building resume PDF',
     input: ToolInputKind.images,
     run: (_, __, ___) async => failUser('Open Resume Builder from Tools.'),
+  ),
+  ToolDef(
+    id: 'pvcPrintStudio',
+    section: 0,
+    title: 'PVC & Multi-ID Print Studio',
+    desc:
+        'Crop Aadhaar/PAN/Voter cards (supports locked PDFs), clean WhatsApp doc shadows, mirror for PVC tray & print up to 5 pairs on A4/4×6.',
+    cta: 'Build Print Sheet',
+    doing: 'Building print sheet',
+    input: ToolInputKind.images,
+    run: (_, __, ___) async => failUser('Open PVC & ID Print Studio from Tools.'),
   ),
   ToolDef(
     id: 'cscIdCardMaker',

@@ -17,6 +17,7 @@ import 'screens/id_card_studio_screen.dart';
 import 'screens/images_to_pdf_screen.dart';
 import 'screens/passport_photo_screen.dart';
 import 'screens/photo_sign_joiner_screen.dart';
+import 'screens/pvc_print_studio_screen.dart';
 import 'screens/qr_studio_screen.dart';
 import 'screens/resume_builder_screen.dart';
 import 'screens/scanner_screen.dart';
@@ -215,6 +216,18 @@ class _MainShell extends StatelessWidget {
       Navigator.of(context).push(
         _smoothSlideRoute(
           ResumeBuilderScreen(
+            appState: appState,
+            onOpenViewer: (p, n) => _openViewer(context, p, n),
+            onOpenFiles: () => appState.setTab(AppTab.files),
+          ),
+        ),
+      );
+      return;
+    }
+    if (id == 'pvcPrintStudio') {
+      Navigator.of(context).push(
+        _smoothSlideRoute(
+          PvcPrintStudioScreen(
             appState: appState,
             onOpenViewer: (p, n) => _openViewer(context, p, n),
             onOpenFiles: () => appState.setTab(AppTab.files),

@@ -6,6 +6,10 @@ All notable changes to **ProCscTools** are documented in this file following [Ke
 
 ## [Unreleased]
 ### Added
+- **PVC & Multi-ID Print Studio (`pvcPrintStudio` — 37th Live Tool from `procsc-astro`):**
+  - Added pure-Dart CR-80 (`85.60 × 53.98 mm`) imposition, filter, PDF & 300 DPI JPEG sheet generator in `pro_csc_tools/packages/pro_csc_core/lib/src/pvc_print_ops.dart` (`PvcCardPreset`, `PvcSheetPaper`, `PvcCutMarks`, `PvcToneFilter`, `PvcCardFace`, `PvcCardPair`, `PvcSheetOptions`, `renderPvcCardFaceImage`, `computePvcSheetLayout`, `buildPvcPrintSheetPdfBytes`, `buildPvcPrintSheetJpegs`).
+  - Registered `pvcPrintStudio` in `backend.dart` (`ToolDef` + `_excludedWorkflowIds`) and added `PVC & Multi-ID Print Studio` unit tests in `pro_csc_core_test.dart`.
+  - Built native Dark Red 3-tab `PvcPrintStudioScreen` (`1. Cards & PDF`, `2. Layout`, `3. Print / Save`) with sticky proportional sheet preview, multi-card queue (`1..5` copies per card), password-protected e-Aadhaar/e-PAN PDF unlock & page extractor, per-face crop/trim/rotate/mirror/filter dialog, WA Full-Page mode, and Mirror All PVC tray switch.
 - **9-Module CSC Billing System ERP Redesign & Google Sheets 4-in-1 Sync (`ErpScreen`, `ErpMoreViews`, `BillingPosScreen`, `pro_csc_core`):**
   - **Core Billing Engine & 4-in-1 Sheets Sync ([`erp_models.dart`](../pro_csc_tools/packages/pro_csc_core/lib/src/erp_models.dart), [`erp_store.dart`](../pro_csc_tools/packages/pro_csc_core/lib/src/erp_store.dart), [`erp_sheets_sync.dart`](../pro_csc_tools/packages/pro_csc_core/lib/src/erp_sheets_sync.dart), [`erp_receipt_pdf.dart`](../pro_csc_tools/packages/pro_csc_core/lib/src/erp_receipt_pdf.dart)):**
     - Added `ErpInvoiceSettings` (4 templates `Professional`, `Modern`, `Elegant`, `Classic` + primary/header colors, border width/radius, font size), `ErpGoogleSheetConfig`, `ErpPeriodReport.dailyPoints`, `computeCscBillBreakdown` (`afterDiscount -> GST` integer-paise math), `CSC-0001` sequential bill numbering (`lastBillNumber`), `updateInvoice`, `deleteInvoice` with Khata reversal, and Center `logoPath`/`qrCodePath`/`email` support reflected in `buildErpReceiptPdf`.

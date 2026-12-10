@@ -12,6 +12,7 @@ export 'src/models.dart';
 export 'src/passport_ops.dart';
 export 'src/photo_sign_ops.dart';
 export 'src/pure_ops.dart';
+export 'src/pvc_print_ops.dart';
 export 'src/qr_ops.dart';
 export 'src/resume_ops.dart';
 export 'src/storage.dart';
