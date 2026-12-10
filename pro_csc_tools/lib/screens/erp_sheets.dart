@@ -199,11 +199,10 @@ Future<void> generateAndOpenReceiptPdf(
     final name = outFile.path.split(Platform.pathSeparator).last;
     if (downloadToDevice) {
       final saved = SavedFile(
-        id: 'bill_${invoice.id}',
         name: name,
         path: outFile.path,
         size: bytes.length,
-        modifiedAt: DateTime.now().millisecondsSinceEpoch,
+        modified: DateTime.now().millisecondsSinceEpoch,
       );
       final folder = await PlatformFiles.saveToDevice(saved);
       if (context.mounted) {
