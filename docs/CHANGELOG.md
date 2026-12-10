@@ -6,6 +6,10 @@ All notable changes to **ProCscTools** are documented in this file following [Ke
 
 ## [Unreleased]
 ### Added
+- **Notebook Name Stickers, Job Cover Letter & AgriStack Farmer Directory (`notebookSticker`, `coverLetter`, `farmerDirectory` — 40th–42nd Live Tools from `procsc-astro`):**
+  - Added pure-Dart engine in `pro_csc_tools/packages/pro_csc_core/lib/src/utility_makers_ops.dart` (`buildNotebookStickerPng`, `buildNotebookStickerSheetPdf`, `composeCoverLetter`, `buildCoverLetterPdfBytes`, `farmerRegistryPortals`, `filterFarmerPortals`).
+  - Registered `notebookSticker`, `coverLetter`, and `farmerDirectory` in `backend.dart` (Section `7` `CSC Utilities`, total `42` tools) and added offline unit tests in `pro_csc_core_test.dart`.
+  - Built native Dark Red 3-tab `UtilityMakersScreen` (`utility_makers_screen.dart`) with live sticker card preview, photo attachment, A4 10-up PDF + PNG export, live cover letter composer + Copy/Share/PDF, and searchable Farmer Registry portals with CSC ID maker shortcut.
 - **CSC Calculators Suite (`cscCalculators` — 39th Live Tool from `procsc-astro`):**
   - Added pure-Dart calculation engine in `pro_csc_tools/packages/pro_csc_core/lib/src/calculator_ops.dart` (`calculateExamAge`, `calculateDateDifference`, `calculateGstPaise`, `calculateLoanEmi`, `calculatePercentage`, `calculateCgpa`) strictly adhering to `DOMAIN_RULES.md` integer-paise monetary precision (reusing `formatInr`, `parseRupeesToPaise`, `computeTaxPaise`, `splitCgstSgst` from `erp_models.dart`).
   - Added Section `7` (`CSC Utilities`) and `cscCalculators` in `backend.dart`, plus comprehensive unit tests in `pro_csc_core_test.dart`.

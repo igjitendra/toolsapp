@@ -391,9 +391,9 @@ void main() {
     expect(crop![2], lessThan(0.95));
   });
 
-  test('tool catalog has 39 tools and workflow chains steps', () async {
-    expect(allTools.length, 39);
-    expect(allTools.map((t) => t.id).toSet().length, 39);
+  test('tool catalog has 42 tools and workflow chains steps', () async {
+    expect(allTools.length, 42);
+    expect(allTools.map((t) => t.id).toSet().length, 42);
     expect(toolById('passportPhoto')?.section, 0);
     expect(toolById('cscIdCardMaker')?.section, 0);
     expect(toolById('photoSignJoiner')?.section, 0);
@@ -401,6 +401,9 @@ void main() {
     expect(toolById('resumeBuilder')?.section, 0);
     expect(toolById('pvcPrintStudio')?.section, 0);
     expect(toolById('cscCalculators')?.section, 7);
+    expect(toolById('notebookSticker')?.section, 7);
+    expect(toolById('coverLetter')?.section, 7);
+    expect(toolById('farmerDirectory')?.section, 7);
     expect(toolById('qrGeneratorStudio')?.section, 5);
 
     final stepsCatalog = workflowStepTools();
@@ -1404,6 +1407,58 @@ void main() {
     );
     expect(cgpa.cgpa, closeTo(9.5, 0.01));
     expect(cgpa.equivalentPercent, closeTo(90.25, 0.01));
+  });
+
+  test('Notebook Name Sticker PNG + A4 PDF, Cover Letter PDF & Farmer Portals work offline', () async {
+    expect(toolById('notebookSticker'), isNotNull);
+    expect(toolById('coverLetter'), isNotNull);
+    expect(toolById('farmerDirectory'), isNotNull);
+
+    // 1. Notebook sticker PNG & A4 10-up PDF
+    final samplePhoto = _samplePng(w: 180, h: 180);
+    final stickerData = NotebookStickerData(
+      studentName: 'Aarav Sharma',
+      schoolName: 'ProCsc Public School',
+      className: '8th',
+      section: 'A',
+      rollNo: '14',
+      subject: 'Science',
+      theme: StickerThemeStyle.crimsonClassic,
+      emblem: StickerEmblem.crown,
+      qty: 10,
+      studentPhotoBytes: samplePhoto,
+    );
+    final stickerPng = buildNotebookStickerPng(stickerData);
+    final decSticker = img.decodePng(stickerPng);
+    expect(decSticker, isNotNull);
+    expect(decSticker!.width, 960);
+    expect(decSticker.height, 540);
+
+    final stickerPdf = await buildNotebookStickerSheetPdf(stickerData);
+    expect(utf8.decode(stickerPdf.sublist(0, 5), allowMalformed: true), '%PDF-');
+
+    // 2. Job Cover Letter composer + A4 PDF
+    const clData = CoverLetterData(
+      fullName: 'Ramesh Kumar',
+      email: 'ramesh@example.com',
+      phone: '9876543210',
+      location: 'Lucknow, UP',
+      jobTitle: 'CSC Operator & Accountant',
+      companyName: 'Digital Seva Kendra',
+      experienceYears: '3',
+      skills: 'GST Billing, MS Excel, Voter/PAN Seva',
+      style: CoverLetterStyle.modernAccent,
+    );
+    final composed = composeCoverLetter(clData);
+    expect(composed.salutation, contains('Hiring Manager'));
+    expect(composed.wordCount, greaterThan(40));
+    final clPdf = await buildCoverLetterPdfBytes(clData);
+    expect(utf8.decode(clPdf.sublist(0, 5), allowMalformed: true), '%PDF-');
+
+    // 3. Farmer directory search
+    expect(farmerRegistryPortals.length, 9);
+    expect(filterFarmerPortals('uttar pradesh').length, 1);
+    expect(filterFarmerPortals('agristack').length, greaterThanOrEqualTo(7));
   });
 
   test('QR Studio payload builders, PNG, SVG, and Poster PDF exports work offline', () async {

@@ -19,14 +19,14 @@
 | 6 | **Automate & Batch Chains** | 1 | 5 | 6 |
 | 7 | **CSC Customer & Work Desk** | 0 | 10 | 10 |
 | 8 | **CSC Billing, Khata & Cashbook** | 0 | 10 | 10 |
-| 9 | **Govt Form & Portal Helpers** | 0 | 8 | 8 |
+| 9 | **Govt Form & Portal Helpers** | 1 | 7 | 8 |
 | 10 | **Calculators & Indian Converters** | 1 | 9 | 10 |
-| 11 | **Templates, Makers & Shop Utilities** | 0 | 6 | 6 |
-| — | **TOTAL** | **39** | **71** | **110** |
+| 11 | **Templates, Makers & Shop Utilities** | 2 | 4 | 6 |
+| — | **TOTAL** | **42** | **68** | **110** |
 
 ---
 
-## Category 0–7: Current Live 39 Tools (`v3.1+` Verified)
+## Category 0–7: Current Live 42 Tools (`v3.1+` Verified)
 
 *(Exact `id` and `section` match `pro_csc_tools/packages/pro_csc_core/lib/src/backend.dart`.)*
 
@@ -71,6 +71,9 @@
 | 5 | `qrGeneratorStudio` | QR & UPI Generator | `images` | Pure-Dart `qr` + `image` + `pdf` (URL/UPI/WiFi/vCard/Text, Logo, PNG/SVG/PDF Poster) | **Live (`v3.0+`)** |
 | 6 | `workflow` | PDF Workflow Builder | `pdf` | Sequential pure-Dart chain engine | **Live (`v3.0`)** |
 | 7 | `cscCalculators` | CSC Calculators Suite | `images` | Pure-Dart `calculator_ops.dart` (Exam Age Cutoff, GST integer-paise CGST/SGST/IGST, Loan EMI + Yearly Amortization, CGPA ↔ %, Marks Percentage, Date Diff + Working Days) | **Live (`v3.1.0`)** |
+| 7 | `notebookSticker` | Notebook Name Stickers | `images` | Pure-Dart `utility_makers_ops.dart` (5 themes, Student photo, vector emblems, Hinglish/English labels, 960×540 PNG & 2×5 A4 10-up Print PDF) | **Live (`v3.1.0`)** |
+| 7 | `coverLetter` | Job Cover Letter Maker | `images` | Pure-Dart `utility_makers_ops.dart` (4 ATS styles, instant live composer, word count, Copy/Share & formatted A4 Vector PDF) | **Live (`v3.1.0`)** |
+| 7 | `farmerDirectory` | AgriStack & Farmer Portals | `images` | Pure-Dart `utility_makers_ops.dart` (9 official National mKisan & State AgriStack Farmer Registry links + live search & CSC ID shortcut) | **Live (`v3.1.0`)** |
 
 ---
 

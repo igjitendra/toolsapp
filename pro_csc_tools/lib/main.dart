@@ -25,6 +25,7 @@ import 'screens/resume_builder_screen.dart';
 import 'screens/scanner_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/tool_screen.dart';
+import 'screens/utility_makers_screen.dart';
 import 'screens/viewer_screen.dart';
 
 Future<void> main() async {
@@ -293,6 +294,28 @@ class _MainShell extends StatelessWidget {
     if (id == 'cscCalculators') {
       Navigator.of(context).push(
         _smoothSlideRoute(CalculatorsScreen(appState: appState)),
+      );
+      return;
+    }
+    if (id == 'notebookSticker' || id == 'coverLetter' || id == 'farmerDirectory') {
+      final mode = switch (id) {
+        'coverLetter' => UtilityMakerMode.coverLetter,
+        'farmerDirectory' => UtilityMakerMode.farmerPortals,
+        _ => UtilityMakerMode.stickers,
+      };
+      Navigator.of(context).push(
+        _smoothSlideRoute(
+          UtilityMakersScreen(
+            appState: appState,
+            initialMode: mode,
+            onOpenViewer: (p, n) => _openViewer(context, p, n),
+            onOpenFiles: () => appState.setTab(AppTab.files),
+            onOpenTool: (tid) {
+              Navigator.of(context).pop();
+              _openTool(context, tid);
+            },
+          ),
+        ),
       );
       return;
     }

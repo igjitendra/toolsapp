@@ -18,3 +18,4 @@ export 'src/pvc_print_ops.dart';
 export 'src/qr_ops.dart';
 export 'src/resume_ops.dart';
 export 'src/storage.dart';
+export 'src/utility_makers_ops.dart';

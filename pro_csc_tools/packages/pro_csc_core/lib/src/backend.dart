@@ -176,6 +176,9 @@ const Set<String> _excludedWorkflowIds = {
   'pvcPrintStudio',
   'imageKbStudio',
   'cscCalculators',
+  'notebookSticker',
+  'coverLetter',
+  'farmerDirectory',
 };
 
 List<ToolDef> workflowStepTools() =>
@@ -1152,5 +1155,38 @@ final List<ToolDef> allTools = [
     doing: 'Calculating',
     input: ToolInputKind.images,
     run: (_, __, ___) async => failUser('Open CSC Calculators Suite from Tools.'),
+  ),
+  ToolDef(
+    id: 'notebookSticker',
+    section: 7,
+    title: 'Notebook Name Stickers',
+    desc:
+        'Design school book label stickers with student photo, emblem & A4 10-up cut sheet PDF or crisp PNG.',
+    cta: 'Make Stickers',
+    doing: 'Building stickers',
+    input: ToolInputKind.images,
+    run: (_, __, ___) async => failUser('Open Notebook Name Stickers from Tools.'),
+  ),
+  ToolDef(
+    id: 'coverLetter',
+    section: 7,
+    title: 'Job Cover Letter Maker',
+    desc:
+        'Generate 4 ATS-ready job cover letters in seconds, copy text or export a clean A4 vector PDF.',
+    cta: 'Write Cover Letter',
+    doing: 'Generating PDF',
+    input: ToolInputKind.images,
+    run: (_, __, ___) async => failUser('Open Job Cover Letter Maker from Tools.'),
+  ),
+  ToolDef(
+    id: 'farmerDirectory',
+    section: 7,
+    title: 'AgriStack & Farmer Portals',
+    desc:
+        'Official mKisan & state AgriStack Farmer Registry quick links directory with instant search & CSC ID shortcut.',
+    cta: 'Open Portals',
+    doing: 'Loading directory',
+    input: ToolInputKind.images,
+    run: (_, __, ___) async => failUser('Open AgriStack & Farmer Portals from Tools.'),
   ),
 ];

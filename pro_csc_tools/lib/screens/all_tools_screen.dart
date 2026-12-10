@@ -64,6 +64,9 @@ class _AllToolsScreenState extends State<AllToolsScreen> {
     'resumeBuilder',
     'pvcPrintStudio',
     'cscCalculators',
+    'notebookSticker',
+    'coverLetter',
+    'farmerDirectory',
     'workflow',
   };
 

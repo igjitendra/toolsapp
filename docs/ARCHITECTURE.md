@@ -44,6 +44,7 @@ pro_csc_tools/
 │   │   ├── resume_ops.dart            # Resume & CV Builder (biodata sections, drafts, multi-page A4 vector PDF)
 │   │   ├── pvc_print_ops.dart         # PVC & Multi-ID Print Studio + WhatsApp doc cleanup (CR-80, mirror tray, A4/4x6)
 │   │   ├── calculator_ops.dart        # Age Cutoff, Date Diff, GST integer-paise, Loan EMI, Percentage & CGPA engines
+│   │   ├── utility_makers_ops.dart    # Notebook Stickers PNG/A4 PDF, Cover Letter Maker & Farmer Registry directory
 │   │   ├── erp_models.dart            # Integer-paise CSC Shop ERP domain models & formatters
 │   │   ├── erp_receipt_pdf.dart       # Offline A4 / 80mm / 58mm PDF receipt + UPI QR builder
 │   │   ├── erp_store.dart             # Atomic JSON ERP repository (Work Orders, Khata, Cashbook, Rates, Portals)
@@ -64,7 +65,7 @@ pro_csc_tools/
 │   └── screens/                       # Home, ErpScreen + ErpSheets, AllTools, ToolScreen, PageEditors,
 │                                      # Scanner, Review, ScanEditors, PassportPhotoScreen, PhotoSignJoinerScreen,
 │                                      # ImageKbStudioScreen, IdCardStudioScreen, ResumeBuilderScreen, PvcPrintStudioScreen,
-│                                      # CalculatorsScreen, QrStudioScreen, Files, Viewer, Onboarding, Consent, Settings
+│                                      # CalculatorsScreen, UtilityMakersScreen, QrStudioScreen, Files, Viewer, Onboarding, Consent, Settings
 ```
 └── android_native/
     ├── proguard-rules.pro             # R8 keep rules for OpenCV, PDFBox, ML Kit
