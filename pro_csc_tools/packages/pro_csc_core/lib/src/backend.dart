@@ -173,6 +173,7 @@ const Set<String> _excludedWorkflowIds = {
   'photoSignJoiner',
   'resumeBuilder',
   'pvcPrintStudio',
+  'imageKbStudio',
 };
 
 List<ToolDef> workflowStepTools() =>
@@ -278,6 +279,17 @@ final List<ToolDef> allTools = [
     doing: 'Joining images',
     input: ToolInputKind.images,
     run: (_, __, ___) async => failUser('Open Photo & Sign Joiner from Tools.'),
+  ),
+  ToolDef(
+    id: 'imageKbStudio',
+    section: 0,
+    title: 'PAN & Image KB Studio',
+    desc:
+        'Resize & compress images to exact px/cm/mm & target KB (NSDL/UTI PAN, SSC, IBPS, UPSC), clean signature ink, add Name+DOP & convert JPG/PNG/PDF.',
+    cta: 'Resize & Compress',
+    doing: 'Processing image',
+    input: ToolInputKind.images,
+    run: (_, __, ___) async => failUser('Open PAN & Image KB Studio from Tools.'),
   ),
   ToolDef(
     id: 'resumeBuilder',

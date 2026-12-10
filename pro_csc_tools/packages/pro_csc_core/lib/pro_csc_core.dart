@@ -8,6 +8,7 @@ export 'src/erp_sheets_sync.dart';
 export 'src/erp_store.dart';
 export 'src/geometry.dart';
 export 'src/id_card_ops.dart';
+export 'src/image_kb_ops.dart';
 export 'src/models.dart';
 export 'src/passport_ops.dart';
 export 'src/photo_sign_ops.dart';

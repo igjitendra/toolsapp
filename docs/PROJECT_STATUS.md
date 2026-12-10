@@ -22,7 +22,8 @@
 
 | Module | Live (`v3.0.0`) | Next Target (`v3.1+`) | Notes |
 |---|---|---|---|
-| **37-Tool PDF / Image / QR / ID / CV / PVC Core** | **Complete** | Add remaining 72 CSC tools (`FEATURES.md`) | Verified via `pro_csc_core_test.dart`; includes `qrGeneratorStudio`, `cscIdCardMaker`, `photoSignJoiner`, `resumeBuilder`, and `pvcPrintStudio` (`pvc_print_ops.dart`) |
+| **38-Tool PDF / Image / QR / ID / CV / PVC Core** | **Complete** | Add remaining 72 CSC tools (`FEATURES.md`) | Verified via `pro_csc_core_test.dart`; includes `qrGeneratorStudio`, `cscIdCardMaker`, `photoSignJoiner`, `imageKbStudio` (`image_kb_ops.dart`), `resumeBuilder`, and `pvcPrintStudio` (`pvc_print_ops.dart`) |
+| **PAN & Image KB Studio (`imageKbStudio`)** | **Complete** | — | Live `ImageKbStudioScreen` (NSDL/UTI PAN, SSC/IBPS/UPSC presets, `px`/`cm`/`mm`/`inch` @ 96/200/300 DPI + JFIF patch, binary target KB compression, crop/rotate/flip, signature paper cleanup, tone/sharpen, Name+DOP strip, JPG/PNG/PDF + batch) |
 | **PVC & Multi-ID Print Studio** | **Complete** | — | Live `PvcPrintStudioScreen` (Password-PDF e-Aadhaar/PAN unlock + crop, Multi-ID CR-80 `85.6×53.98mm` grid on A4/4×6, Inkjet Mirror Tray mode, WhatsApp full-page shadow clean & B&W filter, PDF & JPG sheet export) |
 | **CSC Resume & CV Builder Studio** | **Complete** | — | Live `ResumeBuilderScreen` (9 reorderable Indian biodata sections + custom sections, Passport Photo + Finger Signature Pad, Classic/Modern/Minimal ATS templates, offline Customer Drafts, multi-page A4 vector PDF) |
 | **Photo & Signature Joiner Studio** | **Complete** | — | Live `PhotoSignJoinerScreen` (14+ exam presets + custom px, crop/rotate, finger draw signature pad, paper whiten, `20–50%` split, solid/dashed/dotted rounded borders, Name+DOP, PNG/JPG KB target) |

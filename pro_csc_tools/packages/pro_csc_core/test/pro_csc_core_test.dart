@@ -391,12 +391,13 @@ void main() {
     expect(crop![2], lessThan(0.95));
   });
 
-  test('tool catalog has 37 tools and workflow chains steps', () async {
-    expect(allTools.length, 37);
-    expect(allTools.map((t) => t.id).toSet().length, 37);
+  test('tool catalog has 38 tools and workflow chains steps', () async {
+    expect(allTools.length, 38);
+    expect(allTools.map((t) => t.id).toSet().length, 38);
     expect(toolById('passportPhoto')?.section, 0);
     expect(toolById('cscIdCardMaker')?.section, 0);
     expect(toolById('photoSignJoiner')?.section, 0);
+    expect(toolById('imageKbStudio')?.section, 0);
     expect(toolById('resumeBuilder')?.section, 0);
     expect(toolById('pvcPrintStudio')?.section, 0);
     expect(toolById('qrGeneratorStudio')?.section, 5);
@@ -1290,6 +1291,64 @@ void main() {
     );
     expect(jpgs4x6.length, 1);
     expect(img.decodeJpg(jpgs4x6.first), isNotNull);
+  });
+
+  test('Image KB Studio hits PAN NSDL/UTI px & KB targets, unit conversions, Name+DOP & PDF', () async {
+    expect(toolById('imageKbStudio'), isNotNull);
+    expect(unitToPx(3.5, ImageUnit.cm, dpi: 200), 276);
+    expect(unitToPx(2.5, ImageUnit.cm, dpi: 200), 197);
+    expect(pxToUnit(200, ImageUnit.inch, dpi: 200), closeTo(1.0, 0.01));
+
+    final sample = _samplePng(w: 420, h: 480);
+
+    // 1. NSDL PAN Photo preset (276x197 <= 20 KB) with JFIF 200 DPI check
+    final nsdlPhoto = await processImageForKbAndPreset(
+      sample,
+      opts: const ImageKbOptions(
+        targetWidthPx: 276,
+        targetHeightPx: 197,
+        dpi: 200,
+        targetMaxKb: 20,
+      ),
+    );
+    expect(nsdlPhoto.ext, 'jpg');
+    expect(nsdlPhoto.widthPx, 276);
+    expect(nsdlPhoto.heightPx, 197);
+    expect(nsdlPhoto.sizeBytes, lessThanOrEqualTo(20 * 1024));
+    expect(nsdlPhoto.hitTargetKb, isTrue);
+
+    // 2. NSDL Signature clean white paper + <= 10 KB
+    final nsdlSign = await processImageForKbAndPreset(
+      sample,
+      opts: const ImageKbOptions(
+        targetWidthPx: 354,
+        targetHeightPx: 157,
+        dpi: 200,
+        targetMaxKb: 10,
+        fitMode: ImageResizeFit.containWhite,
+        whitenSignature: true,
+      ),
+    );
+    expect(nsdlSign.widthPx, 354);
+    expect(nsdlSign.heightPx, 157);
+    expect(nsdlSign.sizeBytes, lessThanOrEqualTo(10 * 1024));
+
+    // 3. SSC Photo with Name+DOP strip + PDF output
+    final sscPdf = await processImageForKbAndPreset(
+      sample,
+      opts: const ImageKbOptions(
+        targetWidthPx: 413,
+        targetHeightPx: 531,
+        dpi: 300,
+        targetMaxKb: 80,
+        showNameDop: true,
+        personName: 'RAMESH KUMAR',
+        dopText: '10-12-2026',
+        outputFormat: ImageOutputFormat.pdf,
+      ),
+    );
+    expect(sscPdf.ext, 'pdf');
+    expect(utf8.decode(sscPdf.bytes.sublist(0, 5), allowMalformed: true), '%PDF-');
   });
 
   test('QR Studio payload builders, PNG, SVG, and Poster PDF exports work offline', () async {

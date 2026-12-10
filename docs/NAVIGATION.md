@@ -32,6 +32,7 @@
 | `/scanner/reorder` | `ScanReorderSheet` (`scan_editors.dart`) | `List<ScanPage>` | `fullscreenDialog` push | **Live** |
 | `/passport-studio` | `PassportPhotoScreen` (`passport_photo_screen.dart`) | `appState`, `onOpenViewer`, `onOpenFiles` | Fullscreen studio push | **Live** |
 | `/studio/photo-sign-joiner` | `PhotoSignJoinerScreen` (`photo_sign_joiner_screen.dart`) | `appState`, `onOpenViewer`, `onOpenFiles` | Fullscreen studio push (`_smoothSlideRoute`) | **Live** |
+| `/studio/image-kb` | `ImageKbStudioScreen` (`image_kb_studio_screen.dart`) | `appState`, `onOpenViewer`, `onOpenFiles` | Fullscreen studio push (`_smoothSlideRoute`) | **Live** |
 | `/studio/resume-builder` | `ResumeBuilderScreen` (`resume_builder_screen.dart`) | `appState`, `onOpenViewer`, `onOpenFiles` | Fullscreen studio push (`_smoothSlideRoute`) | **Live** |
 | `/studio/pvc-print` | `PvcPrintStudioScreen` (`pvc_print_studio_screen.dart`) | `appState`, `onOpenViewer`, `onOpenFiles` | Fullscreen studio push (`_smoothSlideRoute`) | **Live** |
 | `/studio/csc-id-card` | `IdCardStudioScreen` (`id_card_studio_screen.dart`) | `appState`, `onOpenViewer`, `onOpenFiles` | Fullscreen studio push (`_smoothSlideRoute`) | **Live** |

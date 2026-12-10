@@ -10,7 +10,7 @@
 
 | # | Category | Live (`v3.0.0`) | Planned (`v3.1–v4.0`) | Total Target |
 |---|---|---|---|---|
-| 0 | **Capture & ID Photo Studio** | 4 | 6 | 10 |
+| 0 | **Capture & ID Photo Studio** | 7 | 3 | 10 |
 | 1 | **Combine & Split PDF** | 8 | 4 | 12 |
 | 2 | **Arrange & Clean PDF Pages** | 6 | 4 | 10 |
 | 3 | **Fill, Stamp & Sign PDF** | 6 | 4 | 10 |
@@ -22,11 +22,11 @@
 | 9 | **Govt Form & Portal Helpers** | 0 | 8 | 8 |
 | 10 | **Calculators & Indian Converters** | 0 | 10 | 10 |
 | 11 | **Templates, Makers & Shop Utilities** | 0 | 6 | 6 |
-| — | **TOTAL** | **35** | **75** | **110** |
+| — | **TOTAL** | **38** | **72** | **110** |
 
 ---
 
-## Category 0–6: Current Live 35 Tools (`v3.0+` Verified)
+## Category 0–6: Current Live 38 Tools (`v3.1+` Verified)
 
 *(Exact `id` and `section` match `pro_csc_tools/packages/pro_csc_core/lib/src/backend.dart`.)*
 
@@ -35,6 +35,7 @@
 | 0 | `scan` | Scan Document | `images` | CameraX + DocAligner ONNX + OpenCV + ML Kit / pure-Dart fallback | **Live (`v3.0`)** |
 | 0 | `passportPhoto` | Passport Photo Print | `images` | `PassportWorkingImage` flood/brush studio + PDF/300DPI JPG | **Live (`v3.0`)** |
 | 0 | `photoSignJoiner` | Photo & Sign Joiner | `images` | Pure-Dart `photo_sign_ops.dart` (14+ exam presets, crop/rotate, signature pad & paper whiten, dashed/dotted/rounded borders, target KB PNG/JPG) | **Live (`v3.1.0`)** |
+| 0 | `imageKbStudio` | PAN & Image KB Studio | `images` | Pure-Dart `image_kb_ops.dart` (NSDL/UTI PAN, SSC, IBPS, UPSC presets, `px`/`cm`/`mm`/`inch` @ 96–300 DPI + JFIF DPI density, binary target KB compression, crop/rotate/flip, signature clean ink, sharpen, Name+DOP strip, JPG/PNG/PDF + batch) | **Live (`v3.1.0`)** |
 | 0 | `resumeBuilder` | CSC Resume & CV Builder | `images` | Pure-Dart `resume_ops.dart` (`ResumeDocument` 9 biodata sections + custom sections, Passport Photo, Drawn Signature, Classic/Modern/Minimal ATS templates, Draft Store & multi-page A4 vector PDF) | **Live (`v3.1.0`)** |
 | 0 | `pvcPrintStudio` | PVC & Multi-ID Print Studio | `images` | Pure-Dart `pvc_print_ops.dart` (`cr80WidthMm` `85.6×53.98mm`, Aadhaar/PAN/Voter/Ayushman/WA Doc, locked PDF auto-unlock & page render, mirror PVC tray, Crisp Color & Clean B&W filters, A4/4×6 PDF & high-DPI JPG) | **Live (`v3.1.0`)** |
 | 0 | `cscIdCardMaker` | CSC ID Card Maker | `images` | Pure-Dart `id_card_ops.dart` (Code128-B + QR + Signature PNG + 5 ProCsc Card Styles + CR-80 PNG/PDF + A4 Sheet) | **Live (`v3.0+`)** |

@@ -6,6 +6,10 @@ All notable changes to **ProCscTools** are documented in this file following [Ke
 
 ## [Unreleased]
 ### Added
+- **PAN & Image KB Studio (`imageKbStudio` — 38th Live Tool from `procsc-astro`):**
+  - Added pure-Dart engine in `pro_csc_tools/packages/pro_csc_core/lib/src/image_kb_ops.dart` (`ExamImagePreset`, `examImagePresets`, `unitToPx`, `pxToUnit`, `patchJpegJfifDpi`, `processImageForKbAndPreset`) unifying NSDL/UTI PAN, SSC/IBPS/UPSC presets, `px`/`cm`/`mm`/`inch` dimension conversion, binary JPEG target-KB compression with optional gentle downscale, adaptive signature paper whitening, 3×3 unsharp sharpening, Name+DOP strip, and JPG/PNG/PDF output.
+  - Registered `imageKbStudio` in `backend.dart` (`ToolDef` + `_excludedWorkflowIds`) and added unit tests in `pro_csc_core_test.dart`.
+  - Built native Dark Red 3-tab `ImageKbStudioScreen` (`1. Size & KB`, `2. Crop & Clean`, `3. Save / Convert`) with interactive crop dialog, sticky before/after telemetry card, multi-image batch queue, and isolate worker execution.
 - **PVC & Multi-ID Print Studio (`pvcPrintStudio` — 37th Live Tool from `procsc-astro`):**
   - Added pure-Dart CR-80 (`85.60 × 53.98 mm`) imposition, filter, PDF & 300 DPI JPEG sheet generator in `pro_csc_tools/packages/pro_csc_core/lib/src/pvc_print_ops.dart` (`PvcCardPreset`, `PvcSheetPaper`, `PvcCutMarks`, `PvcToneFilter`, `PvcCardFace`, `PvcCardPair`, `PvcSheetOptions`, `renderPvcCardFaceImage`, `computePvcSheetLayout`, `buildPvcPrintSheetPdfBytes`, `buildPvcPrintSheetJpegs`).
   - Registered `pvcPrintStudio` in `backend.dart` (`ToolDef` + `_excludedWorkflowIds`) and added `PVC & Multi-ID Print Studio` unit tests in `pro_csc_core_test.dart`.
