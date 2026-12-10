@@ -1,7 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:pro_csc_core/pro_csc_core.dart';
+import 'package:qr/qr.dart';
 
 import '../app/icons.dart';
 import '../app/kit.dart';
@@ -168,11 +170,13 @@ Future<void> generateAndOpenReceiptPdf(
   required void Function(String path, String name) onOpenViewer,
   String? tokenNumber,
   bool shareDirectly = false,
+  bool downloadToDevice = false,
 }) async {
   try {
     final bytes = await buildErpReceiptPdf(
       invoice: invoice,
       profile: appState.erp.profile,
+      invoiceSettings: appState.erp.invoiceSettings,
       format: format,
       tokenNumber: tokenNumber,
     );
@@ -181,8 +185,11 @@ Future<void> generateAndOpenReceiptPdf(
       ReceiptFormat.thermal80 => '80mm',
       ReceiptFormat.thermal58 => '58mm',
     };
+    final stem = format == ReceiptFormat.a4
+        ? 'bill_${invoice.receiptNo}'
+        : '${invoice.receiptNo}_$fmtTag';
     final outFile = appState.storage.freeFile(
-      '${invoice.receiptNo}_$fmtTag',
+      stem,
       'pdf',
       appState.erp.receiptsFolder,
     );
@@ -190,7 +197,22 @@ Future<void> generateAndOpenReceiptPdf(
     appState.erp.attachInvoicePdfPath(invoice.id, outFile.path);
     if (!context.mounted) return;
     final name = outFile.path.split(Platform.pathSeparator).last;
-    if (shareDirectly) {
+    if (downloadToDevice) {
+      final saved = SavedFile(
+        id: 'bill_${invoice.id}',
+        name: name,
+        path: outFile.path,
+        size: bytes.length,
+        modifiedAt: DateTime.now().millisecondsSinceEpoch,
+      );
+      final folder = await PlatformFiles.saveToDevice(saved);
+      if (context.mounted) {
+        showErpToast(
+          context,
+          folder.isNotEmpty ? 'Saved $name to $folder' : 'Saved $name in CSC Receipts',
+        );
+      }
+    } else if (shareDirectly) {
       await PlatformFiles.shareFile(outFile.path, title: invoice.receiptNo);
     } else {
       onOpenViewer(outFile.path, name);
@@ -209,6 +231,7 @@ Future<void> showShopProfileSheet(BuildContext context, AppState appState) {
   final opCtrl = TextEditingController(text: p.operatorName);
   final cscCtrl = TextEditingController(text: p.cscId);
   final phoneCtrl = TextEditingController(text: p.phone);
+  final emailCtrl = TextEditingController(text: p.email);
   final addrCtrl = TextEditingController(text: p.address);
   final gstCtrl = TextEditingController(text: p.gstin);
   final upiCtrl = TextEditingController(text: p.upiId);
@@ -244,6 +267,12 @@ Future<void> showShopProfileSheet(BuildContext context, AppState appState) {
             ),
           ],
         ),
+        _erpInput(
+          c,
+          controller: emailCtrl,
+          label: 'Email (optional)',
+          keyboardType: TextInputType.emailAddress,
+        ),
         _erpInput(c, controller: addrCtrl, label: 'Address / Village / Town', maxLines: 2),
         Row(
           children: [
@@ -267,13 +296,14 @@ Future<void> showShopProfileSheet(BuildContext context, AppState appState) {
           kind: BtnKind.accent,
           onTap: () {
             appState.erp.saveShopProfile(
-              ErpShopProfile(
+              p.copyWith(
                 shopName: shopCtrl.text.trim().isEmpty
                     ? 'Jan Seva Kendra / CSC'
                     : shopCtrl.text.trim(),
                 operatorName: opCtrl.text.trim(),
                 cscId: cscCtrl.text.trim(),
                 phone: phoneCtrl.text.trim(),
+                email: emailCtrl.text.trim(),
                 address: addrCtrl.text.trim(),
                 gstin: gstCtrl.text.trim(),
                 upiId: upiCtrl.text.trim(),
@@ -1945,6 +1975,486 @@ Future<void> showCollectBillDueSheet(
                 showErpToast(ctx, '$e', isError: true);
               }
             },
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+Color parseErpHexColor(String hex, Color fallback) {
+  try {
+    final clean = hex.trim().replaceFirst('#', '');
+    if (clean.length == 6) return Color(int.parse('FF$clean', radix: 16));
+    if (clean.length == 8) return Color(int.parse(clean, radix: 16));
+  } catch (_) {}
+  return fallback;
+}
+
+/// Offline Vector UPI / Text QR Code Renderer using `package:qr/qr.dart`.
+class ErpUpiQrView extends StatelessWidget {
+  final String data;
+  final double size;
+
+  const ErpUpiQrView({
+    super.key,
+    required this.data,
+    this.size = 84,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final qr = QrCode.fromData(
+      data: data,
+      errorCorrectLevel: QrErrorCorrectLevel.M,
+    );
+    final img = QrImage(qr);
+    return Container(
+      width: size + 8,
+      height: size + 8,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.black12),
+      ),
+      child: CustomPaint(
+        size: Size.square(size),
+        painter: _ErpQrPainter(img),
+      ),
+    );
+  }
+}
+
+class _ErpQrPainter extends CustomPainter {
+  final QrImage qrImage;
+  const _ErpQrPainter(this.qrImage);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final count = qrImage.moduleCount;
+    if (count <= 0) return;
+    final cell = size.width / count;
+    final paint = Paint()..color = Colors.black;
+    for (var r = 0; r < count; r++) {
+      for (var c = 0; c < count; c++) {
+        if (qrImage.isDark(r, c)) {
+          canvas.drawRect(
+            Rect.fromLTWH(c * cell, r * cell, cell + 0.25, cell + 0.25),
+            paint,
+          );
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ErpQrPainter oldDelegate) => oldDelegate.qrImage != qrImage;
+}
+
+/// Styled Invoice Preview Widget used both inside Settings/Billing and Bill Modal.
+class ErpInvoicePreviewCard extends StatelessWidget {
+  final ErpInvoice invoice;
+  final ErpShopProfile profile;
+  final ErpInvoiceSettings settings;
+
+  const ErpInvoicePreviewCard({
+    super.key,
+    required this.invoice,
+    required this.profile,
+    required this.settings,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = parseErpHexColor(settings.primaryColorHex, const Color(0xFFAB183D));
+    final hdrBg = parseErpHexColor(settings.headerBgHex, const Color(0xFFF8FAFC));
+    final radius = settings.borderRadius.clamp(0, 16).toDouble();
+    final borderW = settings.showBorder ? settings.borderWidth.clamp(1, 4).toDouble() : 0.6;
+    final baseSz = settings.fontSize.clamp(12, 18).toDouble();
+    final logoFile = profile.logoPath.isNotEmpty ? File(profile.logoPath) : null;
+    final hasLogo = logoFile != null && logoFile.existsSync();
+    final qrFile = profile.qrCodePath.isNotEmpty ? File(profile.qrCodePath) : null;
+    final hasCustomQr = qrFile != null && qrFile.existsSync();
+    final qrAmt = invoice.duePaise > 0 ? invoice.duePaise : invoice.totalPaise;
+    final upiData = profile.upiId.trim().isNotEmpty
+        ? buildUpiPayUri(
+            upiId: profile.upiId,
+            payeeName: profile.shopName,
+            amountPaise: qrAmt,
+            note: 'Bill ${invoice.receiptNo}',
+          )
+        : '';
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(
+          color: settings.showBorder ? primary : const Color(0xFFE5E7EB),
+          width: borderW,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Header block
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: hdrBg,
+              borderRadius: BorderRadius.vertical(top: Radius.circular((radius - 1).clamp(0, 16).toDouble())),
+              border: Border(bottom: BorderSide(color: primary.withValues(alpha: 0.25))),
+            ),
+            child: Row(
+              children: [
+                if (hasLogo) ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.file(logoFile, width: 44, height: 44, fit: BoxFit.cover),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        profile.shopName,
+                        style: TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: baseSz + 3,
+                          fontWeight: FontWeight.w700,
+                          color: primary,
+                        ),
+                      ),
+                      if (profile.cscId.isNotEmpty || profile.operatorName.isNotEmpty)
+                        Text(
+                          [
+                            if (profile.cscId.isNotEmpty) 'CSC ID: ${profile.cscId}',
+                            if (profile.operatorName.isNotEmpty) 'VLE: ${profile.operatorName}',
+                          ].join(' | '),
+                          style: TextStyle(fontSize: baseSz - 2.5, color: const Color(0xFF4B5563)),
+                        ),
+                      if (profile.phone.isNotEmpty || profile.address.isNotEmpty)
+                        Text(
+                          [
+                            if (profile.phone.isNotEmpty) profile.phone,
+                            if (profile.address.isNotEmpty) profile.address,
+                          ].join(' • '),
+                          style: TextStyle(fontSize: baseSz - 2.5, color: const Color(0xFF6B7280)),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Bill meta & Customer
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Bill: ${invoice.receiptNo}',
+                      style: TextStyle(fontSize: baseSz - 1, fontWeight: FontWeight.w700, color: primary),
+                    ),
+                    Text(
+                      erpShortDateTime(invoice.issuedAt),
+                      style: TextStyle(fontSize: baseSz - 2.5, color: const Color(0xFF6B7280)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Customer: ${invoice.customerName}${invoice.customerPhone.isNotEmpty ? ' (${invoice.customerPhone})' : ''}',
+                  style: TextStyle(fontSize: baseSz - 1.5, color: const Color(0xFF111827)),
+                ),
+                const Divider(height: 16, color: Color(0xFFE5E7EB)),
+
+                // Table header
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Service',
+                        style: TextStyle(fontSize: baseSz - 2, fontWeight: FontWeight.w700, color: const Color(0xFF374151)),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 34,
+                      child: Text(
+                        'Qty',
+                        textAlign: TextAlign.right,
+                        style: TextStyle(fontSize: baseSz - 2, fontWeight: FontWeight.w700, color: const Color(0xFF374151)),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 78,
+                      child: Text(
+                        'Total',
+                        textAlign: TextAlign.right,
+                        style: TextStyle(fontSize: baseSz - 2, fontWeight: FontWeight.w700, color: const Color(0xFF374151)),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                for (final it in invoice.items)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2.5),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(it.label, style: TextStyle(fontSize: baseSz - 1.5, color: const Color(0xFF111827))),
+                        ),
+                        SizedBox(
+                          width: 34,
+                          child: Text(
+                            '${it.qty}',
+                            textAlign: TextAlign.right,
+                            style: TextStyle(fontSize: baseSz - 1.5, color: const Color(0xFF4B5563)),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 78,
+                          child: Text(
+                            formatInr(it.lineSubtotalPaise, compactWhole: true),
+                            textAlign: TextAlign.right,
+                            style: TextStyle(fontSize: baseSz - 1.5, fontWeight: FontWeight.w600, color: const Color(0xFF111827)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                const Divider(height: 16, color: Color(0xFFE5E7EB)),
+                _invRow('Subtotal', formatInr(invoice.subtotalPaise, compactWhole: true), baseSz - 1.5, const Color(0xFF4B5563)),
+                if (invoice.discountPaise > 0)
+                  _invRow('Discount', '-${formatInr(invoice.discountPaise, compactWhole: true)}', baseSz - 1.5, const Color(0xFF059669)),
+                if (invoice.taxPaise > 0)
+                  _invRow('GST', '+${formatInr(invoice.taxPaise, compactWhole: true)}', baseSz - 1.5, const Color(0xFF4B5563)),
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Grand Total (${paymentModeLabel(invoice.paymentMode)})',
+                        style: TextStyle(fontSize: baseSz, fontWeight: FontWeight.w700, color: const Color(0xFF111827))),
+                    Text(
+                      formatInr(invoice.totalPaise, compactWhole: true),
+                      style: TextStyle(fontSize: baseSz + 3, fontWeight: FontWeight.w800, color: primary),
+                    ),
+                  ],
+                ),
+
+                if (hasCustomQr || upiData.isNotEmpty) ...[
+                  const Divider(height: 18, color: Color(0xFFE5E7EB)),
+                  Row(
+                    children: [
+                      if (hasCustomQr)
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.file(qrFile, width: 64, height: 64, fit: BoxFit.cover),
+                        )
+                      else
+                        ErpUpiQrView(data: upiData, size: 64),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Scan to Pay / UPI / QR Code',
+                                style: TextStyle(fontSize: baseSz - 1.5, fontWeight: FontWeight.w700, color: primary)),
+                            if (profile.upiId.isNotEmpty)
+                              Text(profile.upiId, style: TextStyle(fontSize: baseSz - 2.5, color: const Color(0xFF4B5563))),
+                            Text('Pay ${formatInr(qrAmt, compactWhole: true)}',
+                                style: TextStyle(fontSize: baseSz - 2, fontWeight: FontWeight.w600, color: const Color(0xFF111827))),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+
+                const SizedBox(height: 10),
+                Text(
+                  'This is a computer generated invoice',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: baseSz - 3, color: const Color(0xFF6B7280)),
+                ),
+                Text(
+                  'Generated by Pro CSC Tools',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: baseSz - 2.5, fontWeight: FontWeight.w600, color: primary),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _invRow(String l, String r, double sz, Color col) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 1.5),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(l, style: TextStyle(fontSize: sz, color: col)),
+            Text(r, style: TextStyle(fontSize: sz, fontWeight: FontWeight.w600, color: col)),
+          ],
+        ),
+      );
+}
+
+/// 12. 5-Action Invoice Modal (Print/PDF, Download bill_CSC-XXXX.pdf, WhatsApp, Copy, New Bill)
+Future<void> showBillInvoiceModal(
+  BuildContext context, {
+  required AppState appState,
+  required ErpInvoice invoice,
+  required void Function(String path, String name) onOpenViewer,
+  VoidCallback? onNewBill,
+}) {
+  var fmt = ReceiptFormat.a4;
+
+  return _showErpSheet(
+    context,
+    builder: (ctx, c) => StatefulBuilder(
+      builder: (ctx, setS) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _sheetHandle(c),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Invoice ${invoice.receiptNo}',
+                  style: AppType.title(c.ink).copyWith(fontSize: 20),
+                ),
+              ),
+              IconButton(
+                icon: MdiIcon(Mdi.close, size: 20, color: c.sub),
+                onPressed: () => Navigator.pop(ctx),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ErpInvoicePreviewCard(
+            invoice: invoice,
+            profile: appState.erp.profile,
+            settings: appState.erp.invoiceSettings,
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _choiceChip(c, label: 'A4 PDF', selected: fmt == ReceiptFormat.a4, onTap: () => setS(() => fmt = ReceiptFormat.a4)),
+              _choiceChip(c, label: '80mm Roll', selected: fmt == ReceiptFormat.thermal80, onTap: () => setS(() => fmt = ReceiptFormat.thermal80)),
+              _choiceChip(c, label: '58mm Roll', selected: fmt == ReceiptFormat.thermal58, onTap: () => setS(() => fmt = ReceiptFormat.thermal58)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: AppBtn(
+                  'Print / PDF',
+                  icon: Mdi.printerOutline,
+                  kind: BtnKind.accent,
+                  height: 46,
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    await generateAndOpenReceiptPdf(
+                      context,
+                      appState: appState,
+                      invoice: invoice,
+                      format: fmt,
+                      onOpenViewer: onOpenViewer,
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: AppBtn(
+                  'Download PDF',
+                  icon: Mdi.downloadOutline,
+                  kind: BtnKind.secondary,
+                  height: 46,
+                  onTap: () => generateAndOpenReceiptPdf(
+                    ctx,
+                    appState: appState,
+                    invoice: invoice,
+                    format: fmt,
+                    onOpenViewer: onOpenViewer,
+                    downloadToDevice: true,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: AppBtn(
+                  'WhatsApp',
+                  icon: Mdi.whatsapp,
+                  kind: BtnKind.secondary,
+                  height: 44,
+                  onTap: () => shareWhatsAppOrText(
+                    ctx,
+                    phone: invoice.customerPhone,
+                    message: formatErpBillText(invoice, appState.erp.profile),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: AppBtn(
+                  'Copy',
+                  icon: Mdi.clipboardListOutline,
+                  kind: BtnKind.secondary,
+                  height: 44,
+                  onTap: () async {
+                    await Clipboard.setData(
+                      ClipboardData(text: formatErpBillText(invoice, appState.erp.profile)),
+                    );
+                    if (ctx.mounted) showErpToast(ctx, 'Bill copied to clipboard');
+                  },
+                ),
+              ),
+              if (onNewBill != null) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: AppBtn(
+                    'New Bill',
+                    icon: Mdi.plus,
+                    kind: BtnKind.primary,
+                    height: 44,
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      onNewBill();
+                    },
+                  ),
+                ),
+              ],
+            ],
           ),
         ],
       ),

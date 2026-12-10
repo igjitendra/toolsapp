@@ -4,6 +4,7 @@ export 'src/backend.dart';
 export 'src/drive_sync.dart';
 export 'src/erp_models.dart';
 export 'src/erp_receipt_pdf.dart';
+export 'src/erp_sheets_sync.dart';
 export 'src/erp_store.dart';
 export 'src/geometry.dart';
 export 'src/id_card_ops.dart';

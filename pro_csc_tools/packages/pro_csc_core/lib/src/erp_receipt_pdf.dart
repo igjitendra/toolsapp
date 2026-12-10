@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:pdf/pdf.dart';
@@ -37,22 +38,50 @@ String buildUpiPayUri({
   return 'upi://pay?pa=$cleanVpa&pn=$pn&cu=INR&tn=$tn';
 }
 
+PdfColor _safeHexColor(String hex, PdfColor fallback) {
+  try {
+    return PdfColor.fromHex(hex.trim().startsWith('#') ? hex.trim() : '#${hex.trim()}');
+  } catch (_) {
+    return fallback;
+  }
+}
+
+pw.MemoryImage? _tryLoadPdfImage(String path) {
+  if (path.trim().isEmpty) return null;
+  try {
+    final f = File(path.trim());
+    if (!f.existsSync()) return null;
+    final bytes = f.readAsBytesSync();
+    if (bytes.isEmpty) return null;
+    return pw.MemoryImage(bytes);
+  } catch (_) {
+    return null;
+  }
+}
+
 /// Generates an offline PDF receipt in A4, 80mm thermal, or 58mm thermal format
-/// using pure-Dart integer paise formatting and optional UPI Pay QR code.
+/// using pure-Dart integer paise formatting, custom invoice theme settings,
+/// center logo & uploaded/generated UPI Pay QR code.
 Future<Uint8List> buildErpReceiptPdf({
   required ErpInvoice invoice,
   required ErpShopProfile profile,
+  ErpInvoiceSettings invoiceSettings = const ErpInvoiceSettings(),
   ReceiptFormat format = ReceiptFormat.a4,
   String? tokenNumber,
 }) async {
   final doc = pw.Document();
   final isThermal = format != ReceiptFormat.a4;
-  final hasQrCheck = profile.upiId.trim().isNotEmpty &&
-      (invoice.duePaise > 0 ? invoice.duePaise : invoice.totalPaise) > 0;
-  final estimatedThermalHeight = (290.0 +
+  final logoImg = _tryLoadPdfImage(profile.logoPath);
+  final customQrImg = _tryLoadPdfImage(profile.qrCodePath);
+  final qrAmountPaise = invoice.duePaise > 0 ? invoice.duePaise : invoice.totalPaise;
+  final hasGeneratedQr = profile.upiId.trim().isNotEmpty && qrAmountPaise > 0;
+  final hasQrCheck = customQrImg != null || hasGeneratedQr;
+
+  final estimatedThermalHeight = (310.0 +
           invoice.items.length * 30.0 +
+          (logoImg != null ? 46.0 : 0.0) +
           (hasQrCheck ? 115.0 : 0.0) +
-          (profile.receiptFooter.trim().isNotEmpty ? 42.0 : 0.0))
+          (profile.receiptFooter.trim().isNotEmpty ? 48.0 : 32.0))
       .clamp(340.0, 2400.0)
       .toDouble();
   final pageFormat = switch (format) {
@@ -70,7 +99,7 @@ Future<Uint8List> buildErpReceiptPdf({
   };
 
   final baseSize = switch (format) {
-    ReceiptFormat.a4 => 10.5,
+    ReceiptFormat.a4 => (invoiceSettings.fontSize.toDouble() - 3.0).clamp(9.0, 14.0).toDouble(),
     ReceiptFormat.thermal80 => 8.5,
     ReceiptFormat.thermal58 => 7.5,
   };
@@ -78,11 +107,10 @@ Future<Uint8List> buildErpReceiptPdf({
   final baseStyle = pw.TextStyle(fontSize: baseSize);
   final boldStyle = pw.TextStyle(fontSize: baseSize, fontWeight: pw.FontWeight.bold);
   final mutedStyle = pw.TextStyle(fontSize: baseSize - 1, color: PdfColors.grey700);
-  final brandRed = PdfColor.fromHex('#B91C1C');
+  final brandRed = _safeHexColor(invoiceSettings.primaryColorHex, PdfColor.fromHex('#AB183D'));
+  final headerBg = _safeHexColor(invoiceSettings.headerBgHex, PdfColor.fromHex('#F8FAFC'));
 
-  final qrAmountPaise = invoice.duePaise > 0 ? invoice.duePaise : invoice.totalPaise;
-  final hasUpiQr = profile.upiId.trim().isNotEmpty && qrAmountPaise > 0;
-  final upiUri = hasUpiQr
+  final upiUri = hasGeneratedQr
       ? buildUpiPayUri(
           upiId: profile.upiId,
           payeeName: profile.shopName,
@@ -107,52 +135,93 @@ Future<Uint8List> buildErpReceiptPdf({
         ),
       );
 
+  final borderRadius = isThermal
+      ? 4.0
+      : invoiceSettings.borderRadius.clamp(0, 16).toDouble();
+  final borderW = isThermal
+      ? 0.8
+      : (invoiceSettings.showBorder ? invoiceSettings.borderWidth.clamp(1, 4).toDouble() * 0.6 : 0.0);
+
   final bodyChildren = <pw.Widget>[
     // Shop Header
     pw.Container(
       width: double.infinity,
       padding: pw.EdgeInsets.all(isThermal ? 6 : 12),
       decoration: pw.BoxDecoration(
-        border: pw.Border.all(color: brandRed, width: isThermal ? 0.8 : 1.2),
-        borderRadius: pw.BorderRadius.circular(isThermal ? 4 : 8),
+        color: headerBg,
+        border: invoiceSettings.showBorder || isThermal
+            ? pw.Border.all(color: brandRed, width: borderW > 0 ? borderW : 0.8)
+            : null,
+        borderRadius: pw.BorderRadius.circular(borderRadius),
       ),
-      child: pw.Column(
-        crossAxisAlignment:
-            isThermal ? pw.CrossAxisAlignment.center : pw.CrossAxisAlignment.start,
+      child: pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.center,
         children: [
-          pw.Text(
-            _pdfSafe(profile.shopName),
-            style: pw.TextStyle(
-              fontSize: isThermal ? baseSize + 3 : 17,
-              fontWeight: pw.FontWeight.bold,
-              color: brandRed,
+          if (logoImg != null) ...[
+            pw.ClipRRect(
+              horizontalRadius: 6,
+              verticalRadius: 6,
+              child: pw.Image(
+                logoImg,
+                width: isThermal ? 28 : 44,
+                height: isThermal ? 28 : 44,
+                fit: pw.BoxFit.cover,
+              ),
             ),
-            textAlign: isThermal ? pw.TextAlign.center : pw.TextAlign.left,
+            pw.SizedBox(width: isThermal ? 6 : 10),
+          ],
+          pw.Expanded(
+            child: pw.Column(
+              crossAxisAlignment:
+                  isThermal ? pw.CrossAxisAlignment.center : pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(
+                  _pdfSafe(profile.shopName),
+                  style: pw.TextStyle(
+                    fontSize: isThermal ? baseSize + 3 : baseSize + 6,
+                    fontWeight: pw.FontWeight.bold,
+                    color: brandRed,
+                  ),
+                  textAlign: isThermal ? pw.TextAlign.center : pw.TextAlign.left,
+                ),
+                if (profile.operatorName.trim().isNotEmpty || profile.cscId.trim().isNotEmpty)
+                  pw.Padding(
+                    padding: const pw.EdgeInsets.only(top: 2),
+                    child: pw.Text(
+                      _pdfSafe([
+                        if (profile.operatorName.trim().isNotEmpty) 'VLE: ${profile.operatorName.trim()}',
+                        if (profile.cscId.trim().isNotEmpty) 'CSC ID: ${profile.cscId.trim()}',
+                      ].join(' | ')),
+                      style: mutedStyle,
+                    ),
+                  ),
+                if (profile.address.trim().isNotEmpty)
+                  pw.Padding(
+                    padding: const pw.EdgeInsets.only(top: 2),
+                    child: pw.Text(
+                      _pdfSafe(profile.address),
+                      style: mutedStyle,
+                      textAlign: isThermal ? pw.TextAlign.center : pw.TextAlign.left,
+                    ),
+                  ),
+                if (profile.phone.trim().isNotEmpty || profile.gstin.trim().isNotEmpty || profile.email.trim().isNotEmpty)
+                  pw.Padding(
+                    padding: const pw.EdgeInsets.only(top: 2),
+                    child: pw.Text(
+                      _pdfSafe([
+                        if (profile.phone.trim().isNotEmpty) 'Ph: ${profile.phone.trim()}',
+                        if (profile.email.trim().isNotEmpty) profile.email.trim(),
+                        if (profile.gstin.trim().isNotEmpty) 'GSTIN: ${profile.gstin.trim()}',
+                      ].join(' | ')),
+                      style: mutedStyle,
+                    ),
+                  ),
+              ],
+            ),
           ),
-          if (profile.operatorName.trim().isNotEmpty || profile.cscId.trim().isNotEmpty)
-            pw.Padding(
-              padding: const pw.EdgeInsets.only(top: 2),
-              child: pw.Text(
-                _pdfSafe([
-                  if (profile.operatorName.trim().isNotEmpty) 'VLE: ${profile.operatorName.trim()}',
-                  if (profile.cscId.trim().isNotEmpty) 'CSC ID: ${profile.cscId.trim()}',
-                ].join(' | ')),
-                style: mutedStyle,
-              ),
-            ),
-          if (profile.address.trim().isNotEmpty)
-            pw.Padding(
-              padding: const pw.EdgeInsets.only(top: 2),
-              child: pw.Text(
-                _pdfSafe(profile.address),
-                style: mutedStyle,
-                textAlign: isThermal ? pw.TextAlign.center : pw.TextAlign.left,
-              ),
-            ),
-          if (profile.phone.trim().isNotEmpty || profile.gstin.trim().isNotEmpty)
-            pw.Padding(
-              padding: const pw.EdgeInsets.only(top: 2),
-              child: pw.Text(
+        ],
+      ),
+    ),
                 _pdfSafe([
                   if (profile.phone.trim().isNotEmpty) 'Ph: ${profile.phone.trim()}',
                   if (profile.gstin.trim().isNotEmpty) 'GSTIN: ${profile.gstin.trim()}',
@@ -258,7 +327,7 @@ Future<Uint8List> buildErpReceiptPdf({
     else
       kv('Status', 'PAID IN FULL', style: boldStyle),
 
-    if (hasUpiQr) ...[
+    if (hasQrCheck) ...[
       pw.SizedBox(height: isThermal ? 8 : 14),
       pw.Center(
         child: pw.Column(
@@ -269,19 +338,28 @@ Future<Uint8List> buildErpReceiptPdf({
                 border: pw.Border.all(color: PdfColors.grey400, width: 0.8),
                 borderRadius: pw.BorderRadius.circular(6),
               ),
-              child: pw.BarcodeWidget(
-                barcode: pw.Barcode.qrCode(
-                  errorCorrectLevel: pw.BarcodeQRCorrectionLevel.medium,
-                ),
-                data: upiUri,
-                width: isThermal ? 76 : 110,
-                height: isThermal ? 76 : 110,
-              ),
+              child: customQrImg != null
+                  ? pw.Image(
+                      customQrImg,
+                      width: isThermal ? 76 : 110,
+                      height: isThermal ? 76 : 110,
+                      fit: pw.BoxFit.contain,
+                    )
+                  : pw.BarcodeWidget(
+                      barcode: pw.Barcode.qrCode(
+                        errorCorrectLevel: pw.BarcodeQRCorrectionLevel.medium,
+                      ),
+                      data: upiUri,
+                      width: isThermal ? 76 : 110,
+                      height: isThermal ? 76 : 110,
+                    ),
             ),
             pw.SizedBox(height: 4),
             pw.Text(
               _pdfSafe(
-                'Scan & Pay ${inr(qrAmountPaise)} via UPI (${profile.upiId})',
+                hasGeneratedQr
+                    ? 'Scan to Pay ${inr(qrAmountPaise)} / UPI / QR Code (${profile.upiId})'
+                    : 'Scan to Pay / UPI / QR Code',
               ),
               style: mutedStyle,
               textAlign: pw.TextAlign.center,
@@ -291,16 +369,30 @@ Future<Uint8List> buildErpReceiptPdf({
       ),
     ],
 
-    if (profile.receiptFooter.trim().isNotEmpty) ...[
-      pw.SizedBox(height: isThermal ? 8 : 14),
-      pw.Center(
-        child: pw.Text(
-          _pdfSafe(profile.receiptFooter),
-          style: mutedStyle,
-          textAlign: pw.TextAlign.center,
-        ),
+    pw.SizedBox(height: isThermal ? 8 : 14),
+    pw.Center(
+      child: pw.Column(
+        children: [
+          if (profile.receiptFooter.trim().isNotEmpty)
+            pw.Text(
+              _pdfSafe(profile.receiptFooter),
+              style: mutedStyle,
+              textAlign: pw.TextAlign.center,
+            ),
+          pw.SizedBox(height: 2),
+          pw.Text(
+            'This is a computer generated invoice',
+            style: mutedStyle,
+            textAlign: pw.TextAlign.center,
+          ),
+          pw.Text(
+            'Generated by Pro CSC Tools',
+            style: pw.TextStyle(fontSize: baseSize - 1, fontWeight: pw.FontWeight.bold, color: brandRed),
+            textAlign: pw.TextAlign.center,
+          ),
+        ],
       ),
-    ],
+    ),
   ];
 
   doc.addPage(

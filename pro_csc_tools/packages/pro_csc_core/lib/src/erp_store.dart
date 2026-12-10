@@ -12,7 +12,10 @@ class ErpStore {
   final StorageManager storage;
 
   int _idSeq = 1;
+  int _lastBillNumber = 0;
   ErpShopProfile profile = const ErpShopProfile();
+  ErpInvoiceSettings invoiceSettings = const ErpInvoiceSettings();
+  ErpGoogleSheetConfig sheetConfig = const ErpGoogleSheetConfig();
   List<ErpCustomer> _customers = [];
   List<ErpServiceItem> _services = [];
   List<ErpWorkOrder> _orders = [];
@@ -93,9 +96,20 @@ class ErpStore {
       final map =
           (jsonDecode(_dbFile.readAsStringSync()) as Map).cast<String, Object?>();
       _idSeq = (map['idSeq'] as num?)?.toInt() ?? 1;
+      _lastBillNumber = (map['lastBillNumber'] as num?)?.toInt() ?? 0;
       if (map['profile'] is Map) {
         profile = ErpShopProfile.fromJson(
           (map['profile'] as Map).cast<String, Object?>(),
+        );
+      }
+      if (map['invoiceSettings'] is Map) {
+        invoiceSettings = ErpInvoiceSettings.fromJson(
+          (map['invoiceSettings'] as Map).cast<String, Object?>(),
+        );
+      }
+      if (map['sheetConfig'] is Map) {
+        sheetConfig = ErpGoogleSheetConfig.fromJson(
+          (map['sheetConfig'] as Map).cast<String, Object?>(),
         );
       }
       _customers = _decodeList(map['customers'], ErpCustomer.fromJson);
@@ -128,9 +142,12 @@ class ErpStore {
 
   void _flush({bool notifyStorage = true}) {
     final payload = {
-      'version': 1,
+      'version': 2,
       'idSeq': _idSeq,
+      'lastBillNumber': _lastBillNumber,
       'profile': profile.toJson(),
+      'invoiceSettings': invoiceSettings.toJson(),
+      'sheetConfig': sheetConfig.toJson(),
       'customers': _customers.map((e) => e.toJson()).toList(),
       'services': _services.map((e) => e.toJson()).toList(),
       'orders': _orders.map((e) => e.toJson()).toList(),
@@ -149,10 +166,25 @@ class ErpStore {
 
   String _nextId(String prefix) => newErpId(prefix, _idSeq++);
 
-  // ── Shop Profile ───────────────────────────────────────────────────────────
+  int get lastBillNumber => _lastBillNumber;
+
+  String peekNextBillNumber() =>
+      'CSC-${(_lastBillNumber + 1).toString().padLeft(4, '0')}';
+
+  // ── Shop Profile, Invoice Theme & Sheets Config ────────────────────────────
 
   void saveShopProfile(ErpShopProfile next) {
     profile = next;
+    _flush();
+  }
+
+  void saveInvoiceSettings(ErpInvoiceSettings next) {
+    invoiceSettings = next;
+    _flush();
+  }
+
+  void saveSheetConfig(ErpGoogleSheetConfig next) {
+    sheetConfig = next;
     _flush();
   }
 
@@ -580,21 +612,44 @@ class ErpStore {
     String customerPhone = '',
     String? workOrderId,
     required List<ErpInvoiceItem> items,
+    int discountBps = 0,
     int discountPaise = 0,
+    int? gstBps,
     required int paidPaise,
     PaymentMode paymentMode = PaymentMode.cash,
     required int nowMs,
     String khataNote = '',
+    bool useCscBillNumber = false,
   }) {
     if (items.isEmpty) failUser('Add at least one bill item.');
-    var subtotal = 0;
-    var tax = 0;
-    for (final it in items) {
-      subtotal += it.lineSubtotalPaise;
-      tax += it.lineTaxPaise;
+    final int subtotal;
+    final int disc;
+    final int tax;
+    final int total;
+    if (gstBps != null || discountBps > 0) {
+      final breakdown = computeCscBillBreakdown(
+        items: items,
+        discountBps: discountBps,
+        discountPaiseOverride: discountBps > 0 ? null : discountPaise,
+        gstBps: gstBps ?? 0,
+      );
+      subtotal = breakdown.subtotalPaise;
+      disc = breakdown.discountPaise;
+      tax = breakdown.gstPaise;
+      total = breakdown.totalPaise;
+    } else {
+      var s = 0;
+      var t = 0;
+      for (final it in items) {
+        s += it.lineSubtotalPaise;
+        t += it.lineTaxPaise;
+      }
+      subtotal = s;
+      disc = discountPaise.clamp(0, subtotal).toInt();
+      tax = t;
+      total = subtotal - disc + tax;
     }
-    final disc = discountPaise.clamp(0, subtotal).toInt();
-    final total = subtotal - disc + tax;
+
     final paid = paidPaise.clamp(0, total).toInt();
     final due = total - paid;
 
@@ -602,16 +657,22 @@ class ErpStore {
       failUser('Select a Customer before keeping Udhar / balance due.');
     }
 
+    final billNo = useCscBillNumber
+        ? 'CSC-${(++_lastBillNumber).toString().padLeft(4, '0')}'
+        : _nextReceiptNo(nowMs);
+
     final inv = ErpInvoice(
       id: _nextId('inv'),
-      receiptNo: _nextReceiptNo(nowMs),
+      receiptNo: billNo,
       customerId: customerId,
       customerName: customerName.trim().isEmpty ? 'Walk-in' : customerName.trim(),
       customerPhone: customerPhone.trim(),
       workOrderId: workOrderId,
       items: items,
       subtotalPaise: subtotal,
+      discountBps: discountBps,
       discountPaise: disc,
+      gstBps: gstBps ?? 0,
       taxPaise: tax,
       totalPaise: total,
       initialPaidPaise: paid,
@@ -647,9 +708,12 @@ class ErpStore {
     String customerPhone = '',
     String? workOrderId,
     required List<ErpInvoiceItem> items,
+    int discountBps = 0,
     int discountPaise = 0,
+    int? gstBps,
     required int paidPaise,
     PaymentMode paymentMode = PaymentMode.cash,
+    bool useCscBillNumber = true,
   }) {
     final cust = customerById(customerId);
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -659,13 +723,138 @@ class ErpStore {
       customerPhone: cust?.phone ?? customerPhone,
       workOrderId: workOrderId,
       items: items,
+      discountBps: discountBps,
       discountPaise: discountPaise,
+      gstBps: gstBps,
       paidPaise: paidPaise,
       paymentMode: paymentMode,
       nowMs: now,
+      useCscBillNumber: useCscBillNumber,
     );
     _flush();
     return inv;
+  }
+
+  /// Updates an existing invoice cleanly (used when clicking "View / Edit" from History)
+  /// and synchronizes any Khata due entry cleanly.
+  ErpInvoice updateInvoice({
+    required String invoiceId,
+    String? customerId,
+    String customerName = 'Walk-in',
+    String customerPhone = '',
+    required List<ErpInvoiceItem> items,
+    int discountBps = 0,
+    int discountPaise = 0,
+    int? gstBps,
+    required int paidPaise,
+    PaymentMode paymentMode = PaymentMode.cash,
+  }) {
+    final idx = _invoices.indexWhere((i) => i.id == invoiceId && i.deletedAt == null);
+    if (idx < 0) failUser('Bill not found.');
+    if (items.isEmpty) failUser('Add at least one bill item.');
+    final old = _invoices[idx];
+    final cust = customerById(customerId);
+    final resolvedCustId = cust?.id;
+    final now = DateTime.now().millisecondsSinceEpoch;
+
+    final int subtotal;
+    final int disc;
+    final int tax;
+    final int total;
+    if (gstBps != null || discountBps > 0) {
+      final b = computeCscBillBreakdown(
+        items: items,
+        discountBps: discountBps,
+        discountPaiseOverride: discountBps > 0 ? null : discountPaise,
+        gstBps: gstBps ?? 0,
+      );
+      subtotal = b.subtotalPaise;
+      disc = b.discountPaise;
+      tax = b.gstPaise;
+      total = b.totalPaise;
+    } else {
+      var s = 0;
+      var t = 0;
+      for (final it in items) {
+        s += it.lineSubtotalPaise;
+        t += it.lineTaxPaise;
+      }
+      subtotal = s;
+      disc = discountPaise.clamp(0, subtotal).toInt();
+      tax = t;
+      total = subtotal - disc + tax;
+    }
+
+    final paid = paidPaise.clamp(0, total).toInt();
+    final due = total - paid;
+    if (due > 0 && resolvedCustId == null) {
+      failUser('Select a Customer before keeping Udhar / balance due.');
+    }
+
+    // Soft-delete previous khata entries bound to this invoice and re-insert if due > 0.
+    for (var i = 0; i < _khata.length; i++) {
+      if (_khata[i].deletedAt == null && _khata[i].invoiceId == invoiceId) {
+        _khata[i] = _khata[i].copyWith(deletedAt: now);
+      }
+    }
+
+    final updated = ErpInvoice(
+      id: old.id,
+      receiptNo: old.receiptNo,
+      customerId: resolvedCustId,
+      customerName: cust?.name ?? (customerName.trim().isEmpty ? 'Walk-in' : customerName.trim()),
+      customerPhone: cust?.phone ?? customerPhone.trim(),
+      workOrderId: old.workOrderId,
+      items: items,
+      subtotalPaise: subtotal,
+      discountBps: discountBps,
+      discountPaise: disc,
+      gstBps: gstBps ?? 0,
+      taxPaise: tax,
+      totalPaise: total,
+      initialPaidPaise: paid,
+      paidPaise: paid,
+      duePaise: due,
+      paymentMode: due > 0 && paid == 0 ? PaymentMode.udhar : paymentMode,
+      pdfPath: old.pdfPath,
+      issuedAt: old.issuedAt,
+      deletedAt: null,
+    );
+    _invoices[idx] = updated;
+
+    if (due > 0 && resolvedCustId != null) {
+      _khata.add(
+        ErpKhataEntry(
+          id: _nextId('kh'),
+          customerId: resolvedCustId,
+          workOrderId: old.workOrderId,
+          invoiceId: updated.id,
+          entryType: KhataEntryType.debitDue,
+          amountPaise: due,
+          paymentMode: PaymentMode.udhar,
+          note: 'Bill ${updated.receiptNo} due',
+          entryAt: now,
+        ),
+      );
+    }
+    _recomputeAllCustomerBalances();
+    _flush();
+    return updated;
+  }
+
+  /// Soft-deletes a bill from History and reconciles any associated Khata entries.
+  void deleteInvoice(String invoiceId) {
+    final idx = _invoices.indexWhere((i) => i.id == invoiceId && i.deletedAt == null);
+    if (idx < 0) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    _invoices[idx] = _invoices[idx].copyWith(deletedAt: now);
+    for (var i = 0; i < _khata.length; i++) {
+      if (_khata[i].deletedAt == null && _khata[i].invoiceId == invoiceId) {
+        _khata[i] = _khata[i].copyWith(deletedAt: now);
+      }
+    }
+    _recomputeAllCustomerBalances();
+    _flush();
   }
 
   void attachInvoicePdfPath(String invoiceId, String path) {
@@ -1048,11 +1237,15 @@ class ErpStore {
     var tax = 0;
     var cash = 0;
     var upi = 0;
+    var card = 0;
     var bank = 0;
     var udhar = 0;
 
     final serviceCounts = <String, int>{};
     final serviceRev = <String, int>{};
+    final dayCounts = <String, int>{};
+    final dayBilled = <String, int>{};
+    final dayCollected = <String, int>{};
 
     void addByMode(PaymentMode mode, int amountPaise) {
       if (amountPaise <= 0) return;
@@ -1061,6 +1254,8 @@ class ErpStore {
           cash += amountPaise;
         case PaymentMode.upi:
           upi += amountPaise;
+        case PaymentMode.card:
+          card += amountPaise;
         case PaymentMode.bank:
           bank += amountPaise;
         case PaymentMode.udhar:
@@ -1081,10 +1276,14 @@ class ErpStore {
       if (inv.duePaise > 0) {
         udhar += inv.duePaise;
       }
+      final day = erpDayKey(inv.issuedAt);
+      dayCounts[day] = (dayCounts[day] ?? 0) + 1;
+      dayBilled[day] = (dayBilled[day] ?? 0) + inv.totalPaise;
+      dayCollected[day] = (dayCollected[day] ?? 0) + inv.initialPaidPaise;
       for (final item in inv.items) {
         final key = item.label.trim().isEmpty ? 'Service' : item.label.trim();
         serviceCounts[key] = (serviceCounts[key] ?? 0) + item.qty;
-        serviceRev[key] = (serviceRev[key] ?? 0) + item.lineTotalPaise;
+        serviceRev[key] = (serviceRev[key] ?? 0) + item.lineSubtotalPaise;
       }
     }
 
@@ -1094,6 +1293,8 @@ class ErpStore {
       if (k.entryType == KhataEntryType.creditPaid) {
         totalCollected += k.amountPaise;
         addByMode(k.paymentMode, k.amountPaise);
+        final day = erpDayKey(k.entryAt);
+        dayCollected[day] = (dayCollected[day] ?? 0) + k.amountPaise;
       }
     }
 
@@ -1125,6 +1326,17 @@ class ErpStore {
         .toList()
       ..sort((a, b) => b.revenuePaise.compareTo(a.revenuePaise));
 
+    final dayKeys = <String>{...dayBilled.keys, ...dayCollected.keys}.toList()..sort();
+    final dailyPoints = [
+      for (final d in dayKeys)
+        ErpDailyIncomePoint(
+          dayKey: d,
+          billsCount: dayCounts[d] ?? 0,
+          billedPaise: dayBilled[d] ?? 0,
+          collectedPaise: dayCollected[d] ?? 0,
+        ),
+    ];
+
     final netCash = totalCollected + manualIncome - expense - walletTopup;
 
     return ErpPeriodReport(
@@ -1138,6 +1350,7 @@ class ErpStore {
       taxPaise: tax,
       cashPaise: cash,
       upiPaise: upi,
+      cardPaise: card,
       bankPaise: bank,
       udharPaise: udhar,
       expensePaise: expense,
@@ -1145,6 +1358,7 @@ class ErpStore {
       walletTopupPaise: walletTopup,
       netCashPaise: netCash,
       topServices: topServices,
+      dailyPoints: dailyPoints,
     );
   }
 
@@ -1152,10 +1366,13 @@ class ErpStore {
   String exportBackupJson() {
     final payload = {
       'app': 'ProCscTools-ERP',
-      'version': 1,
+      'version': 2,
       'exportedAt': DateTime.now().millisecondsSinceEpoch,
       'idSeq': _idSeq,
+      'lastBillNumber': _lastBillNumber,
       'profile': profile.toJson(),
+      'invoiceSettings': invoiceSettings.toJson(),
+      'sheetConfig': sheetConfig.toJson(),
       'customers': _customers.map((e) => e.toJson()).toList(),
       'services': _services.map((e) => e.toJson()).toList(),
       'orders': _orders.map((e) => e.toJson()).toList(),
@@ -1182,9 +1399,20 @@ class ErpStore {
     }
 
     _idSeq = (map['idSeq'] as num?)?.toInt() ?? _idSeq;
+    _lastBillNumber = (map['lastBillNumber'] as num?)?.toInt() ?? _lastBillNumber;
     if (map['profile'] is Map) {
       profile = ErpShopProfile.fromJson(
         (map['profile'] as Map).cast<String, Object?>(),
+      );
+    }
+    if (map['invoiceSettings'] is Map) {
+      invoiceSettings = ErpInvoiceSettings.fromJson(
+        (map['invoiceSettings'] as Map).cast<String, Object?>(),
+      );
+    }
+    if (map['sheetConfig'] is Map) {
+      sheetConfig = ErpGoogleSheetConfig.fromJson(
+        (map['sheetConfig'] as Map).cast<String, Object?>(),
       );
     }
     _customers = _decodeList(map['customers'], ErpCustomer.fromJson);
@@ -1207,6 +1435,7 @@ class ErpStore {
       profile = const ErpShopProfile();
     }
     _idSeq = 1;
+    _lastBillNumber = 0;
     _customers = [];
     _orders = [];
     _khata = [];
@@ -1220,119 +1449,92 @@ class ErpStore {
 
   static List<ErpServiceItem> _defaultServices() => const [
         ErpServiceItem(
-          id: 'srv_caste',
-          code: 'EDIST-CASTE',
-          nameEn: 'Caste Certificate',
-          nameHi: 'जाति प्रमाण पत्र',
-          category: 'Government',
-          defaultFeePaise: 5000,
-          govtChallanPaise: 1500,
-        ),
-        ErpServiceItem(
-          id: 'srv_income',
-          code: 'EDIST-INC',
-          nameEn: 'Income Certificate',
-          nameHi: 'आय प्रमाण पत्र',
-          category: 'Government',
-          defaultFeePaise: 5000,
-          govtChallanPaise: 1500,
-        ),
-        ErpServiceItem(
-          id: 'srv_domicile',
-          code: 'EDIST-DOM',
-          nameEn: 'Domicile Certificate',
-          nameHi: 'निवास प्रमाण पत्र',
-          category: 'Government',
-          defaultFeePaise: 5000,
-          govtChallanPaise: 1500,
-        ),
-        ErpServiceItem(
           id: 'srv_pan',
           code: 'PAN-NEW',
-          nameEn: 'New PAN Card / Correction',
-          nameHi: 'नया पैन कार्ड / सुधार',
+          nameEn: 'PAN Card Apply',
+          nameHi: 'पैन कार्ड आवेदन',
           category: 'Government',
-          defaultFeePaise: 10000,
-          govtChallanPaise: 10700,
-        ),
-        ErpServiceItem(
-          id: 'srv_ayushman',
-          code: 'PMJAY-KYC',
-          nameEn: 'Ayushman Card e-KYC & Print',
-          nameHi: 'आयुष्मान कार्ड केवाईसी / प्रिंट',
-          category: 'Insurance',
           defaultFeePaise: 5000,
           govtChallanPaise: 0,
         ),
         ErpServiceItem(
-          id: 'srv_ration',
-          code: 'NFSA-RC',
-          nameEn: 'Ration Card Apply / Unit Add',
-          nameHi: 'राशन कार्ड आवेदन / यूनिट',
+          id: 'srv_aadhaar',
+          code: 'UID-UPD',
+          nameEn: 'Aadhaar Update',
+          nameHi: 'आधार अपडेट',
           category: 'Government',
-          defaultFeePaise: 8000,
+          defaultFeePaise: 3000,
           govtChallanPaise: 0,
         ),
         ErpServiceItem(
-          id: 'srv_pmkisan',
-          code: 'PMKISAN',
-          nameEn: 'PM-KISAN e-KYC / Status',
-          nameHi: 'पीएम किसान केवाईसी',
+          id: 'srv_voter',
+          code: 'NVSP-ID',
+          nameEn: 'Voter ID Apply',
+          nameHi: 'वोटर आईडी आवेदन',
           category: 'Government',
           defaultFeePaise: 4000,
           govtChallanPaise: 0,
         ),
         ErpServiceItem(
-          id: 'srv_aadhaar_print',
-          code: 'UID-PVC',
-          nameEn: 'Masked Aadhaar / PVC Print',
-          nameHi: 'मास्क्ड आधार / पीवीसी प्रिंट',
+          id: 'srv_ayushman',
+          code: 'PMJAY',
+          nameEn: 'Ayushman Card',
+          nameHi: 'आयुष्मान कार्ड',
           category: 'Government',
-          defaultFeePaise: 5000,
+          defaultFeePaise: 6000,
           govtChallanPaise: 0,
         ),
         ErpServiceItem(
-          id: 'srv_passport_photo',
-          code: 'PHOTO-SET',
-          nameEn: 'Passport Photo Print (8/12 pcs)',
-          nameHi: 'पासपोर्ट फोटो प्रिंट',
-          category: 'Other',
-          defaultFeePaise: 5000,
-          govtChallanPaise: 0,
-        ),
-        ErpServiceItem(
-          id: 'srv_billpay',
-          code: 'BBPS-BILL',
-          nameEn: 'Electricity / Water / Gas Bill',
-          nameHi: 'बिजली बिल / रिचार्ज',
+          id: 'srv_elec',
+          code: 'BBPS-EL',
+          nameEn: 'Electricity Bill',
+          nameHi: 'बिजली बिल',
           category: 'Recharge',
           defaultFeePaise: 2000,
           govtChallanPaise: 0,
         ),
         ErpServiceItem(
-          id: 'srv_aeps_cash',
-          code: 'AEPS-DMT',
-          nameEn: 'AEPS Withdrawal / Money Transfer',
-          nameHi: 'एईपीएस निकासी / मनी ट्रांसफर',
+          id: 'srv_csp',
+          code: 'AEPS-CSP',
+          nameEn: 'Bank CSP Withdrawal',
+          nameHi: 'बैंक सीएसपी निकासी',
           category: 'Banking',
-          defaultFeePaise: 2000,
+          defaultFeePaise: 1000,
           govtChallanPaise: 0,
         ),
         ErpServiceItem(
-          id: 'srv_land',
-          code: 'BHULEKH',
-          nameEn: 'Khatauni / Land Record Copy',
-          nameHi: 'खतौनी / भूलेख नकल',
-          category: 'Government',
-          defaultFeePaise: 3000,
-          govtChallanPaise: 1500,
+          id: 'srv_ins',
+          code: 'INS-PREM',
+          nameEn: 'Insurance Premium',
+          nameHi: 'बीमा प्रीमियम',
+          category: 'Insurance',
+          defaultFeePaise: 10000,
+          govtChallanPaise: 0,
         ),
         ErpServiceItem(
-          id: 'srv_pf',
-          code: 'EPFO-CLAIM',
-          nameEn: 'PF / UAN KYC & Withdrawal',
-          nameHi: 'पीएफ निकासी / केवाईसी',
-          category: 'Banking',
+          id: 'srv_mob',
+          code: 'MOB-RCH',
+          nameEn: 'Mobile Recharge',
+          nameHi: 'मोबाइल रिचार्ज',
+          category: 'Recharge',
+          defaultFeePaise: 1000,
+          govtChallanPaise: 0,
+        ),
+        ErpServiceItem(
+          id: 'srv_dth',
+          code: 'DTH-RCH',
+          nameEn: 'DTH Recharge',
+          nameHi: 'डीटीएच रिचार्ज',
+          category: 'Recharge',
+          defaultFeePaise: 1000,
+          govtChallanPaise: 0,
+        ),
+        ErpServiceItem(
+          id: 'srv_passport',
+          code: 'PSK-SRV',
+          nameEn: 'Passport Service',
+          nameHi: 'पासपोर्ट सेवा',
+          category: 'Government',
           defaultFeePaise: 15000,
           govtChallanPaise: 0,
         ),

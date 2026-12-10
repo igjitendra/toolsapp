@@ -16,7 +16,7 @@ enum KhataEntryType { debitDue, creditPaid }
 
 enum CashEntryType { expense, manualIncome, walletTopup }
 
-enum PaymentMode { cash, upi, bank, udhar }
+enum PaymentMode { cash, upi, card, bank, udhar }
 
 enum ReceiptFormat { a4, thermal80, thermal58 }
 
@@ -182,6 +182,7 @@ String workOrderStatusLabel(WorkOrderStatus s) => switch (s) {
 String paymentModeLabel(PaymentMode m) => switch (m) {
       PaymentMode.cash => 'Cash',
       PaymentMode.upi => 'UPI',
+      PaymentMode.card => 'Card',
       PaymentMode.bank => 'Bank',
       PaymentMode.udhar => 'Udhar',
     };
@@ -191,9 +192,12 @@ class ErpShopProfile {
   final String operatorName;
   final String cscId;
   final String phone;
+  final String email;
   final String address;
   final String gstin;
   final String upiId;
+  final String logoPath;
+  final String qrCodePath;
   final String receiptFooter;
 
   const ErpShopProfile({
@@ -201,9 +205,12 @@ class ErpShopProfile {
     this.operatorName = '',
     this.cscId = '',
     this.phone = '',
+    this.email = '',
     this.address = '',
     this.gstin = '',
     this.upiId = '',
+    this.logoPath = '',
+    this.qrCodePath = '',
     this.receiptFooter = 'Thank you for visiting! Please retain receipt for status check.',
   });
 
@@ -212,9 +219,12 @@ class ErpShopProfile {
     String? operatorName,
     String? cscId,
     String? phone,
+    String? email,
     String? address,
     String? gstin,
     String? upiId,
+    String? logoPath,
+    String? qrCodePath,
     String? receiptFooter,
   }) =>
       ErpShopProfile(
@@ -222,9 +232,12 @@ class ErpShopProfile {
         operatorName: operatorName ?? this.operatorName,
         cscId: cscId ?? this.cscId,
         phone: phone ?? this.phone,
+        email: email ?? this.email,
         address: address ?? this.address,
         gstin: gstin ?? this.gstin,
         upiId: upiId ?? this.upiId,
+        logoPath: logoPath ?? this.logoPath,
+        qrCodePath: qrCodePath ?? this.qrCodePath,
         receiptFooter: receiptFooter ?? this.receiptFooter,
       );
 
@@ -233,9 +246,12 @@ class ErpShopProfile {
         'operatorName': operatorName,
         'cscId': cscId,
         'phone': phone,
+        'email': email,
         'address': address,
         'gstin': gstin,
         'upiId': upiId,
+        'logoPath': logoPath,
+        'qrCodePath': qrCodePath,
         'receiptFooter': receiptFooter,
       };
 
@@ -244,11 +260,153 @@ class ErpShopProfile {
         operatorName: (j['operatorName'] as String?) ?? '',
         cscId: (j['cscId'] as String?) ?? '',
         phone: (j['phone'] as String?) ?? '',
+        email: (j['email'] as String?) ?? '',
         address: (j['address'] as String?) ?? '',
         gstin: (j['gstin'] as String?) ?? '',
         upiId: (j['upiId'] as String?) ?? '',
+        logoPath: (j['logoPath'] as String?) ?? '',
+        qrCodePath: (j['qrCodePath'] as String?) ?? '',
         receiptFooter: (j['receiptFooter'] as String?) ??
             'Thank you for visiting! Please retain receipt for status check.',
+      );
+}
+
+class ErpInvoiceSettings {
+  final String primaryColorHex;
+  final bool showBorder;
+  final int borderWidth;
+  final int borderRadius;
+  final String headerBgHex;
+  final int fontSize;
+  final int templateId;
+
+  const ErpInvoiceSettings({
+    this.primaryColorHex = '#AB183D',
+    this.showBorder = true,
+    this.borderWidth = 2,
+    this.borderRadius = 12,
+    this.headerBgHex = '#F8FAFC',
+    this.fontSize = 14,
+    this.templateId = 1,
+  });
+
+  factory ErpInvoiceSettings.preset(int id) => switch (id) {
+        2 => const ErpInvoiceSettings(
+            primaryColorHex: '#059669',
+            showBorder: false,
+            borderWidth: 2,
+            borderRadius: 8,
+            headerBgHex: '#ECFDF5',
+            fontSize: 14,
+            templateId: 2,
+          ),
+        3 => const ErpInvoiceSettings(
+            primaryColorHex: '#7C3AED',
+            showBorder: true,
+            borderWidth: 2,
+            borderRadius: 16,
+            headerBgHex: '#FAF5FF',
+            fontSize: 14,
+            templateId: 3,
+          ),
+        4 => const ErpInvoiceSettings(
+            primaryColorHex: '#EA580C',
+            showBorder: true,
+            borderWidth: 3,
+            borderRadius: 4,
+            headerBgHex: '#FFF7ED',
+            fontSize: 14,
+            templateId: 4,
+          ),
+        _ => const ErpInvoiceSettings(
+            primaryColorHex: '#AB183D',
+            showBorder: true,
+            borderWidth: 2,
+            borderRadius: 12,
+            headerBgHex: '#F8FAFC',
+            fontSize: 14,
+            templateId: 1,
+          ),
+      };
+
+  ErpInvoiceSettings copyWith({
+    String? primaryColorHex,
+    bool? showBorder,
+    int? borderWidth,
+    int? borderRadius,
+    String? headerBgHex,
+    int? fontSize,
+    int? templateId,
+  }) =>
+      ErpInvoiceSettings(
+        primaryColorHex: primaryColorHex ?? this.primaryColorHex,
+        showBorder: showBorder ?? this.showBorder,
+        borderWidth: borderWidth ?? this.borderWidth,
+        borderRadius: borderRadius ?? this.borderRadius,
+        headerBgHex: headerBgHex ?? this.headerBgHex,
+        fontSize: fontSize ?? this.fontSize,
+        templateId: templateId ?? this.templateId,
+      );
+
+  Map<String, Object?> toJson() => {
+        'primaryColorHex': primaryColorHex,
+        'showBorder': showBorder,
+        'borderWidth': borderWidth,
+        'borderRadius': borderRadius,
+        'headerBgHex': headerBgHex,
+        'fontSize': fontSize,
+        'templateId': templateId,
+      };
+
+  static ErpInvoiceSettings fromJson(Map<String, Object?> j) => ErpInvoiceSettings(
+        primaryColorHex: (j['primaryColorHex'] as String?) ?? '#AB183D',
+        showBorder: (j['showBorder'] as bool?) ?? true,
+        borderWidth: ((j['borderWidth'] as num?)?.toInt() ?? 2).clamp(1, 4).toInt(),
+        borderRadius: ((j['borderRadius'] as num?)?.toInt() ?? 12).clamp(0, 16).toInt(),
+        headerBgHex: (j['headerBgHex'] as String?) ?? '#F8FAFC',
+        fontSize: ((j['fontSize'] as num?)?.toInt() ?? 14).clamp(12, 18).toInt(),
+        templateId: ((j['templateId'] as num?)?.toInt() ?? 1).clamp(1, 4).toInt(),
+      );
+}
+
+class ErpGoogleSheetConfig {
+  final String webAppUrl;
+  final bool autoSync;
+  final bool isConnected;
+  final int? lastSyncedAt;
+
+  const ErpGoogleSheetConfig({
+    this.webAppUrl = '',
+    this.autoSync = false,
+    this.isConnected = false,
+    this.lastSyncedAt,
+  });
+
+  ErpGoogleSheetConfig copyWith({
+    String? webAppUrl,
+    bool? autoSync,
+    bool? isConnected,
+    int? lastSyncedAt,
+  }) =>
+      ErpGoogleSheetConfig(
+        webAppUrl: webAppUrl ?? this.webAppUrl,
+        autoSync: autoSync ?? this.autoSync,
+        isConnected: isConnected ?? this.isConnected,
+        lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
+      );
+
+  Map<String, Object?> toJson() => {
+        'webAppUrl': webAppUrl,
+        'autoSync': autoSync,
+        'isConnected': isConnected,
+        'lastSyncedAt': lastSyncedAt,
+      };
+
+  static ErpGoogleSheetConfig fromJson(Map<String, Object?> j) => ErpGoogleSheetConfig(
+        webAppUrl: (j['webAppUrl'] as String?) ?? '',
+        autoSync: (j['autoSync'] as bool?) ?? false,
+        isConnected: (j['isConnected'] as bool?) ?? false,
+        lastSyncedAt: (j['lastSyncedAt'] as num?)?.toInt(),
       );
 }
 
@@ -685,7 +843,9 @@ class ErpInvoice {
   final String? workOrderId;
   final List<ErpInvoiceItem> items;
   final int subtotalPaise;
+  final int discountBps;
   final int discountPaise;
+  final int gstBps;
   final int taxPaise;
   final int totalPaise;
   final int initialPaidPaise;
@@ -705,7 +865,9 @@ class ErpInvoice {
     this.workOrderId,
     required this.items,
     required this.subtotalPaise,
+    this.discountBps = 0,
     this.discountPaise = 0,
+    this.gstBps = 0,
     this.taxPaise = 0,
     required this.totalPaise,
     int? initialPaidPaise,
@@ -726,7 +888,9 @@ class ErpInvoice {
         workOrderId: workOrderId,
         items: items,
         subtotalPaise: subtotalPaise,
+        discountBps: discountBps,
         discountPaise: discountPaise,
+        gstBps: gstBps,
         taxPaise: taxPaise,
         totalPaise: totalPaise,
         initialPaidPaise: initialPaidPaise,
@@ -747,7 +911,9 @@ class ErpInvoice {
         'workOrderId': workOrderId,
         'items': items.map((e) => e.toJson()).toList(),
         'subtotalPaise': subtotalPaise,
+        'discountBps': discountBps,
         'discountPaise': discountPaise,
+        'gstBps': gstBps,
         'taxPaise': taxPaise,
         'totalPaise': totalPaise,
         'initialPaidPaise': initialPaidPaise,
@@ -772,7 +938,9 @@ class ErpInvoice {
           .map((e) => ErpInvoiceItem.fromJson((e as Map).cast<String, Object?>()))
           .toList(),
       subtotalPaise: (j['subtotalPaise'] as num?)?.toInt() ?? 0,
+      discountBps: (j['discountBps'] as num?)?.toInt() ?? 0,
       discountPaise: (j['discountPaise'] as num?)?.toInt() ?? 0,
+      gstBps: (j['gstBps'] as num?)?.toInt() ?? 0,
       taxPaise: (j['taxPaise'] as num?)?.toInt() ?? 0,
       totalPaise: (j['totalPaise'] as num?)?.toInt() ?? 0,
       initialPaidPaise: (j['initialPaidPaise'] as num?)?.toInt() ?? paid,
@@ -996,6 +1164,20 @@ class ErpServiceUsageStat {
   });
 }
 
+class ErpDailyIncomePoint {
+  final String dayKey;
+  final int billsCount;
+  final int billedPaise;
+  final int collectedPaise;
+
+  const ErpDailyIncomePoint({
+    required this.dayKey,
+    required this.billsCount,
+    required this.billedPaise,
+    required this.collectedPaise,
+  });
+}
+
 class ErpPeriodReport {
   final int startMs;
   final int endMs;
@@ -1007,6 +1189,7 @@ class ErpPeriodReport {
   final int taxPaise;
   final int cashPaise;
   final int upiPaise;
+  final int cardPaise;
   final int bankPaise;
   final int udharPaise;
   final int expensePaise;
@@ -1014,6 +1197,7 @@ class ErpPeriodReport {
   final int walletTopupPaise;
   final int netCashPaise;
   final List<ErpServiceUsageStat> topServices;
+  final List<ErpDailyIncomePoint> dailyPoints;
 
   const ErpPeriodReport({
     required this.startMs,
@@ -1026,6 +1210,7 @@ class ErpPeriodReport {
     required this.taxPaise,
     required this.cashPaise,
     required this.upiPaise,
+    this.cardPaise = 0,
     required this.bankPaise,
     required this.udharPaise,
     required this.expensePaise,
@@ -1033,5 +1218,84 @@ class ErpPeriodReport {
     required this.walletTopupPaise,
     required this.netCashPaise,
     required this.topServices,
+    this.dailyPoints = const [],
   });
+}
+
+/// Pure integer-paise CSC POS billing breakdown matching:
+/// `discount = subtotal * (discountBps / 10000)`
+/// `afterDiscount = subtotal - discount`
+/// `gst = afterDiscount * (gstBps / 10000)`
+/// `grandTotal = afterDiscount + gst`
+class ErpBillBreakdown {
+  final int subtotalPaise;
+  final int discountPaise;
+  final int afterDiscountPaise;
+  final int gstPaise;
+  final int totalPaise;
+
+  const ErpBillBreakdown({
+    required this.subtotalPaise,
+    required this.discountPaise,
+    required this.afterDiscountPaise,
+    required this.gstPaise,
+    required this.totalPaise,
+  });
+}
+
+ErpBillBreakdown computeCscBillBreakdown({
+  required List<ErpInvoiceItem> items,
+  int discountBps = 0,
+  int? discountPaiseOverride,
+  int gstBps = 0,
+}) {
+  var subtotal = 0;
+  for (final it in items) {
+    subtotal += it.lineSubtotalPaise;
+  }
+  final disc = discountPaiseOverride != null
+      ? discountPaiseOverride.clamp(0, subtotal).toInt()
+      : computeTaxPaise(subtotal, discountBps.clamp(0, 10000).toInt()).clamp(0, subtotal).toInt();
+  final afterDisc = subtotal - disc;
+  final gst = computeTaxPaise(afterDisc, gstBps.clamp(0, 10000).toInt());
+  return ErpBillBreakdown(
+    subtotalPaise: subtotal,
+    discountPaise: disc,
+    afterDiscountPaise: afterDisc,
+    gstPaise: gst,
+    totalPaise: afterDisc + gst,
+  );
+}
+
+String formatErpBillText(ErpInvoice inv, ErpShopProfile profile) {
+  final b = StringBuffer()
+    ..writeln('*${profile.shopName}*');
+  if (profile.cscId.trim().isNotEmpty) b.writeln('CSC ID: ${profile.cscId.trim()}');
+  if (profile.phone.trim().isNotEmpty) b.writeln('Phone: ${profile.phone.trim()}');
+  b
+    ..writeln('Bill No: *${inv.receiptNo}*')
+    ..writeln('Date: ${erpShortDateTime(inv.issuedAt)}')
+    ..writeln('Customer: ${inv.customerName}${inv.customerPhone.isNotEmpty ? ' (${inv.customerPhone})' : ''}')
+    ..writeln('---');
+  for (final it in inv.items) {
+    b.writeln('• ${it.label} × ${it.qty} = ${formatInr(it.lineSubtotalPaise, compactWhole: true)}');
+  }
+  b
+    ..writeln('---')
+    ..writeln('Subtotal: ${formatInr(inv.subtotalPaise, compactWhole: true)}');
+  if (inv.discountPaise > 0) {
+    b.writeln('Discount: -${formatInr(inv.discountPaise, compactWhole: true)}');
+  }
+  if (inv.taxPaise > 0) {
+    b.writeln('GST: +${formatInr(inv.taxPaise, compactWhole: true)}');
+  }
+  b
+    ..writeln('Grand Total: *${formatInr(inv.totalPaise, compactWhole: true)}*')
+    ..writeln('Payment Mode: ${paymentModeLabel(inv.paymentMode)}')
+    ..writeln('Paid: ${formatInr(inv.paidPaise, compactWhole: true)}');
+  if (inv.duePaise > 0) {
+    b.writeln('Balance Due: *${formatInr(inv.duePaise, compactWhole: true)}*');
+  }
+  b.writeln('Generated by Pro CSC Tools');
+  return b.toString();
 }

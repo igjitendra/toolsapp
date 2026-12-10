@@ -1105,6 +1105,64 @@ void main() {
     expect(store.customers.length, 1);
     expect(store.invoices.length, 2);
     expect(store.verifyLedgerIntegrity(), isEmpty);
+
+    // Exact prompt discount-then-GST math + CSC-XXXX numbering + Invoice/Sheet settings
+    expect(inv1.receiptNo, 'CSC-0001');
+    expect(inv2.receiptNo, 'CSC-0002');
+    expect(store.lastBillNumber, 2);
+    expect(rep.dailyPoints.length, 1);
+
+    final breakdown = computeCscBillBreakdown(
+      items: const [
+        ErpInvoiceItem(id: 'x1', label: 'Passport Service', qty: 2, unitPricePaise: 50000),
+      ],
+      discountBps: 1000, // 10%
+      gstBps: 1800, // 18% of afterDiscount (Rs.900) = Rs.162 -> Total Rs.1062
+    );
+    expect(breakdown.subtotalPaise, 100000);
+    expect(breakdown.discountPaise, 10000);
+    expect(breakdown.afterDiscountPaise, 90000);
+    expect(breakdown.gstPaise, 16200);
+    expect(breakdown.totalPaise, 106200);
+
+    store.saveInvoiceSettings(ErpInvoiceSettings.preset(2));
+    store.saveSheetConfig(const ErpGoogleSheetConfig(
+      webAppUrl: 'https://script.google.com/macros/s/demo/exec',
+      autoSync: true,
+      isConnected: true,
+    ));
+    final reloaded2 = ErpStore(StorageManager(tmp));
+    expect(reloaded2.invoiceSettings.templateId, 2);
+    expect(reloaded2.invoiceSettings.primaryColorHex, '#059669');
+    expect(reloaded2.sheetConfig.autoSync, isTrue);
+
+    // Edit & Delete invoice preserves Khata integrity
+    final inv3 = store.createInvoice(
+      customerId: cust.id,
+      items: const [ErpInvoiceItem(id: 'x2', label: 'Aadhaar Update', qty: 1, unitPricePaise: 3000)],
+      discountBps: 0,
+      gstBps: 1800,
+      paidPaise: 1000,
+      paymentMode: PaymentMode.card,
+    );
+    expect(inv3.receiptNo, 'CSC-0003');
+    expect(inv3.totalPaise, 3540);
+    expect(store.customerById(cust.id)!.balancePaise, 2540);
+
+    store.updateInvoice(
+      invoiceId: inv3.id,
+      customerId: cust.id,
+      items: const [ErpInvoiceItem(id: 'x2', label: 'Aadhaar Update', qty: 2, unitPricePaise: 3000)],
+      gstBps: 0,
+      paidPaise: 6000,
+      paymentMode: PaymentMode.upi,
+    );
+    expect(store.customerById(cust.id)!.balancePaise, 0);
+    expect(store.verifyLedgerIntegrity(), isEmpty);
+
+    store.deleteInvoice(inv3.id);
+    expect(store.invoices.any((e) => e.id == inv3.id), isFalse);
+    expect(store.verifyLedgerIntegrity(), isEmpty);
   });
 
   test('Photo & Signature Joiner handles presets, borders, clean sign & KB target', () {

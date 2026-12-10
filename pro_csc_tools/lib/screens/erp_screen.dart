@@ -1,7 +1,5 @@
-import 'dart:convert';
 import 'dart:io';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:pro_csc_core/pro_csc_core.dart';
@@ -10,15 +8,13 @@ import '../app/icons.dart';
 import '../app/kit.dart';
 import '../app/state.dart';
 import '../app/theme.dart';
-import '../engine/platform_services.dart';
 import 'billing_pos_screen.dart';
+import 'erp_more_views.dart';
 import 'erp_sheets.dart';
 
-enum _ErpSection { overview, bills, tokens, khata, setup }
+enum _ErpTab { dashboard, history, reports, more }
 
-enum _ReportRange { today, week, month, all }
-
-enum _BillFilter { all, paid, due }
+enum _MorePage { menu, profile, services, customers, settings, data, tokens }
 
 class ErpScreen extends StatefulWidget {
   final AppState appState;
@@ -37,155 +33,101 @@ class ErpScreen extends StatefulWidget {
 }
 
 class _ErpScreenState extends State<ErpScreen> {
-  _ErpSection _section = _ErpSection.overview;
-  final _searchCtrl = TextEditingController();
+  _ErpTab _tab = _ErpTab.dashboard;
+  _MorePage _morePage = _MorePage.menu;
+  final _historySearchCtrl = TextEditingController();
 
-  WorkOrderStatus? _statusFilter;
-  bool _khataOnlyDue = false;
-  _BillFilter _billFilter = _BillFilter.all;
-  _ReportRange _reportRange = _ReportRange.today;
-  String _serviceCatFilter = 'All';
-  ReceiptFormat _receiptFmt = ReceiptFormat.a4;
-  bool _exporting = false;
+  late DateTime _reportStart;
+  late DateTime _reportEnd;
+  ErpPeriodReport? _generatedReport;
+  bool _exportingPdf = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    _reportStart = DateTime(now.year, now.month, 1);
+    _reportEnd = DateTime(now.year, now.month, now.day);
+  }
 
   @override
   void dispose() {
-    _searchCtrl.dispose();
+    _historySearchCtrl.dispose();
     super.dispose();
   }
 
-  (int startMs, int endMs, String label) _rangeBounds(_ReportRange r) {
-    final now = DateTime.now();
-    final endMs = DateTime(now.year, now.month, now.day, 23, 59, 59, 999).millisecondsSinceEpoch;
-    switch (r) {
-      case _ReportRange.today:
-        final start = DateTime(now.year, now.month, now.day).millisecondsSinceEpoch;
-        return (start, endMs, 'Today');
-      case _ReportRange.week:
-        final weekAgo = now.subtract(const Duration(days: 6));
-        final start = DateTime(weekAgo.year, weekAgo.month, weekAgo.day).millisecondsSinceEpoch;
-        return (start, endMs, 'Last 7 Days');
-      case _ReportRange.month:
-        final start = DateTime(now.year, now.month, 1).millisecondsSinceEpoch;
-        return (start, endMs, 'This Month');
-      case _ReportRange.all:
-        return (0, endMs, 'All Time');
-    }
-  }
-
-  Future<void> _openPos({ErpCustomer? customer}) async {
+  Future<void> _openPos({ErpCustomer? customer, ErpInvoice? editing}) async {
     await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => BillingPosScreen(
           appState: widget.appState,
           onOpenViewer: widget.onOpenViewer,
           initialCustomer: customer,
+          editingInvoice: editing,
         ),
       ),
     );
   }
 
-  (Color bg, Color fg) _statusColors(AppPalette c, WorkOrderStatus s) => switch (s) {
-        WorkOrderStatus.readyForPickup || WorkOrderStatus.delivered => (
-            const Color(0xFFDCFCE7),
-            const Color(0xFF15803D),
-          ),
-        WorkOrderStatus.portalHold => (c.accentSoft, c.accentInk),
-        WorkOrderStatus.cancelled => (c.sunken, c.faint),
-        WorkOrderStatus.queued ||
-        WorkOrderStatus.inProgress ||
-        WorkOrderStatus.submitted =>
-          (c.sunken, c.ink),
-      };
+  void _openMoreSubPage(_MorePage page) {
+    setState(() {
+      _tab = _ErpTab.more;
+      _morePage = page;
+    });
+  }
 
-  Future<void> _exportPeriodReportPdf(_ReportRange range) async {
-    if (_exporting) return;
-    setState(() => _exporting = true);
+  ErpPeriodReport _computeActiveReport(ErpStore erp) {
+    final sMs = DateTime(_reportStart.year, _reportStart.month, _reportStart.day).millisecondsSinceEpoch;
+    final eMs = DateTime(_reportEnd.year, _reportEnd.month, _reportEnd.day, 23, 59, 59, 999).millisecondsSinceEpoch;
+    return erp.periodReport(startMs: sMs, endMs: eMs);
+  }
+
+  Future<void> _pickReportDate({required bool isStart}) async {
+    final initial = isStart ? _reportStart : _reportEnd;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2035),
+    );
+    if (picked == null) return;
+    setState(() {
+      if (isStart) {
+        _reportStart = picked;
+        if (_reportEnd.isBefore(_reportStart)) _reportEnd = _reportStart;
+      } else {
+        _reportEnd = picked;
+        if (_reportStart.isAfter(_reportEnd)) _reportStart = _reportEnd;
+      }
+      _generatedReport = _computeActiveReport(widget.appState.erp);
+    });
+  }
+
+  Future<void> _exportReportPdf(ErpStore erp, ErpPeriodReport rep) async {
+    if (_exportingPdf) return;
+    setState(() => _exportingPdf = true);
     try {
-      final (startMs, endMs, label) = _rangeBounds(range);
-      final erp = widget.appState.erp;
-      final rep = erp.periodReport(startMs: startMs, endMs: endMs);
-      final periodBills = erp.invoices
-          .where((i) => i.issuedAt >= startMs && i.issuedAt <= endMs)
+      final periodInvoices = erp.invoices
+          .where((i) => i.issuedAt >= rep.startMs && i.issuedAt <= rep.endMs)
           .toList();
+      final label =
+          '${erpDayKey(rep.startMs)}_to_${erpDayKey(rep.endMs)}';
       final bytes = await buildErpReportPdf(
         report: rep,
         profile: erp.profile,
-        periodLabel: label,
-        invoices: periodBills,
+        periodLabel: '${erpDayKey(rep.startMs)} to ${erpDayKey(rep.endMs)}',
+        invoices: periodInvoices,
       );
-      final stamp = erpDayKey(DateTime.now().millisecondsSinceEpoch).replaceAll('-', '');
-      final name = 'CSC_Report_${label.replaceAll(' ', '_')}_$stamp.pdf';
+      final name = 'CSC_Report_$label.pdf';
       final file = File(p.join(erp.receiptsFolder.path, name));
       await file.writeAsBytes(bytes, flush: true);
       if (!mounted) return;
       widget.onOpenViewer(file.path, name);
     } catch (e) {
-      if (mounted) showErpToast(context, 'Report export failed: $e', isError: true);
+      if (mounted) showErpToast(context, 'Report export error: $e', isError: true);
     } finally {
-      if (mounted) setState(() => _exporting = false);
+      if (mounted) setState(() => _exportingPdf = false);
     }
-  }
-
-  Future<void> _exportJsonBackup() async {
-    if (_exporting) return;
-    setState(() => _exporting = true);
-    try {
-      final erp = widget.appState.erp;
-      final jsonStr = erp.exportBackupJson();
-      final stamp = erpDayKey(DateTime.now().millisecondsSinceEpoch).replaceAll('-', '');
-      final fileName = 'ProCscTools_ERP_Backup_$stamp.json';
-      final outFile = File(p.join(erp.receiptsFolder.path, fileName));
-      await outFile.writeAsString(jsonStr, flush: true);
-      await PlatformFiles.shareFile(outFile.path, title: fileName);
-      if (mounted) showErpToast(context, 'Backup exported: $fileName');
-    } catch (e) {
-      if (mounted) showErpToast(context, 'Backup failed: $e', isError: true);
-    } finally {
-      if (mounted) setState(() => _exporting = false);
-    }
-  }
-
-  Future<void> _importJsonBackup() async {
-    try {
-      final picked = await FilePicker.pickFile(type: FileType.any);
-      if (picked == null) return;
-      final String raw;
-      final bytes = await picked.xFile.readAsBytes();
-      if (bytes.isNotEmpty) {
-        raw = utf8.decode(bytes);
-      } else if (picked.path != null && picked.path!.isNotEmpty) {
-        raw = await File(picked.path!).readAsString();
-      } else {
-        if (mounted) showErpToast(context, 'Could not read selected file.', isError: true);
-        return;
-      }
-      if (!mounted) return;
-      final ok = await showConfirmDialog(
-        context,
-        title: 'Restore ERP Backup?',
-        message: 'Current bills, customers, khata and work orders will be replaced by ${picked.name}.',
-        confirmLabel: 'Restore Now',
-      );
-      if (!ok || !mounted) return;
-      widget.appState.erp.importBackupJson(raw);
-      showErpToast(context, 'Backup restored cleanly');
-    } catch (e) {
-      if (mounted) showErpToast(context, 'Restore failed: $e', isError: true);
-    }
-  }
-
-  Future<void> _resetErpData() async {
-    final ok = await showConfirmDialog(
-      context,
-      title: 'Clear All ERP Transactions?',
-      message: 'Deletes all bills, customers, khata entries, work orders, and cashbook records. Your Shop Profile will be kept.',
-      confirmLabel: 'Clear Data',
-      danger: true,
-    );
-    if (!ok || !mounted) return;
-    widget.appState.erp.resetAllData(keepProfile: true);
-    showErpToast(context, 'All ERP transaction data cleared');
   }
 
   @override
@@ -193,9 +135,12 @@ class _ErpScreenState extends State<ErpScreen> {
     final c = PaletteScope.of(context);
     final erp = widget.appState.erp;
     final profile = erp.profile;
-    final summary = erp.dailySummary();
-    final (monthStart, monthEnd, _) = _rangeBounds(_ReportRange.month);
-    final monthReport = erp.periodReport(startMs: monthStart, endMs: monthEnd);
+    final now = DateTime.now();
+    final todayStart = DateTime(now.year, now.month, now.day).millisecondsSinceEpoch;
+    final todayEnd = DateTime(now.year, now.month, now.day, 23, 59, 59, 999).millisecondsSinceEpoch;
+    final monthStart = DateTime(now.year, now.month, 1).millisecondsSinceEpoch;
+    final todayReport = erp.periodReport(startMs: todayStart, endMs: todayEnd);
+    final monthReport = erp.periodReport(startMs: monthStart, endMs: todayEnd);
 
     return Scaffold(
       backgroundColor: c.bg,
@@ -203,101 +148,67 @@ class _ErpScreenState extends State<ErpScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
           children: [
-            // Header
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        profile.shopName,
-                        style: AppType.hero(c.ink).copyWith(fontSize: 22),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        [
-                          if (profile.cscId.trim().isNotEmpty) 'CSC: ${profile.cscId}',
-                          erpDayKey(DateTime.now().millisecondsSinceEpoch),
-                        ].join(' • '),
-                        style: AppType.small(c.sub),
-                      ),
-                    ],
-                  ),
-                ),
-                TapBounce(
-                  onTap: () => showShopProfileSheet(context, widget.appState),
-                  borderRadius: BorderRadius.circular(999),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: c.surface,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: c.lineStrong, width: 0.7),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        MdiIcon(Mdi.storeOutline, size: 16, color: c.accent),
-                        const SizedBox(width: 6),
-                        Text('Shop', style: AppType.label(c.ink)),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-
-            // Dark Red Hero Summary
+            // Persistent Branded Header Card (Dark Red Native)
             GlowSurface(
               colors: c.hero,
               radius: AppRadii.card,
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'TODAY NET COUNTER CASH',
-                              style: AppType.caption(Colors.white.withValues(alpha: 0.85)),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              formatInr(summary.netCashPaise, compactWhole: true),
-                              style: AppType.hero(Colors.white).copyWith(fontSize: 28),
-                            ),
-                          ],
-                        ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          width: 42,
+                          height: 42,
                           decoration: BoxDecoration(
                             color: Colors.white.withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(999),
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                          child: Text(
-                            'Collected ${formatInr(summary.collectedPaise, compactWhole: true)}',
-                            style: AppType.caption(Colors.white),
+                          alignment: Alignment.center,
+                          child: const MdiIcon(Mdi.storefrontOutline, size: 22, color: Colors.white),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                profile.shopName.trim().isEmpty
+                                    ? 'CSC Billing System'
+                                    : profile.shopName,
+                                style: AppType.hero(Colors.white).copyWith(fontSize: 19),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Text(
+                                'Complete billing solution with QR code payments',
+                                style: AppType.caption(Colors.white.withValues(alpha: 0.85)),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
                           ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        _heroStat('Month Sales', formatInr(monthReport.totalBilledPaise, compactWhole: true)),
-                        const SizedBox(width: 8),
-                        _heroStat('Pending Udhar', formatInr(summary.totalOutstandingUdharPaise, compactWhole: true)),
-                        const SizedBox(width: 8),
-                        _heroStat('Active Kaam', '${summary.activeQueueCount}'),
+                        const SizedBox(width: 6),
+                        InkWell(
+                          onTap: () => widget.appState.setTheme(
+                            c.dark ? ThemePref.light : ThemePref.dark,
+                          ),
+                          borderRadius: BorderRadius.circular(999),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              c.dark ? 'Light' : 'Dark',
+                              style: AppType.caption(Colors.white),
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -309,7 +220,7 @@ class _ErpScreenState extends State<ErpScreen> {
                             onTap: () => _openPos(),
                             borderRadius: BorderRadius.circular(AppRadii.control),
                             child: Container(
-                              height: 44,
+                              height: 42,
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 borderRadius: BorderRadius.circular(AppRadii.control),
@@ -320,34 +231,38 @@ class _ErpScreenState extends State<ErpScreen> {
                                 children: [
                                   MdiIcon(Mdi.receiptTextOutline, size: 18, color: c.accent),
                                   const SizedBox(width: 7),
-                                  Text('+ New Bill POS', style: AppType.label(c.accent)),
+                                  Text('+ New Bill (${erp.peekNextBillNumber()})', style: AppType.label(c.accent)),
                                 ],
                               ),
                             ),
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Expanded(
-                          flex: 2,
-                          child: TapBounce(
-                            onTap: () => showNewWorkOrderSheet(context, widget.appState),
-                            borderRadius: BorderRadius.circular(AppRadii.control),
-                            child: Container(
-                              height: 44,
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.18),
-                                borderRadius: BorderRadius.circular(AppRadii.control),
-                                border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
-                              ),
-                              alignment: Alignment.center,
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const MdiIcon(Mdi.plus, size: 17, color: Colors.white),
-                                  const SizedBox(width: 5),
-                                  Text('Naya Kaam', style: AppType.label(Colors.white)),
-                                ],
-                              ),
+                        TapBounce(
+                          onTap: () => _openMoreSubPage(_MorePage.data),
+                          borderRadius: BorderRadius.circular(AppRadii.control),
+                          child: Container(
+                            height: 42,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(AppRadii.control),
+                              border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                            ),
+                            alignment: Alignment.center,
+                            child: Row(
+                              children: [
+                                MdiIcon(
+                                  Mdi.cloudSyncOutline,
+                                  size: 17,
+                                  color: Colors.white,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  erp.sheetConfig.isConnected ? 'Synced' : 'Sync',
+                                  style: AppType.label(Colors.white),
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -359,113 +274,134 @@ class _ErpScreenState extends State<ErpScreen> {
             ),
             const SizedBox(height: 12),
 
-            // Clear 5-section navigation pill bar
+            // Mobile-First 5-Item Navigation Bar
             SizedBox(
               height: 38,
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 children: [
                   FilterChipPill(
-                    'Overview',
-                    _section == _ErpSection.overview,
-                    onTap: () => setState(() => _section = _ErpSection.overview),
+                    'Dashboard',
+                    _tab == _ErpTab.dashboard,
+                    onTap: () => setState(() => _tab = _ErpTab.dashboard),
                   ),
                   const SizedBox(width: 8),
                   FilterChipPill(
-                    'Bills & Reports',
-                    _section == _ErpSection.bills,
-                    onTap: () => setState(() => _section = _ErpSection.bills),
+                    'Billing POS',
+                    false,
+                    onTap: () => _openPos(),
                   ),
                   const SizedBox(width: 8),
                   FilterChipPill(
-                    'Work Tokens (${summary.activeQueueCount})',
-                    _section == _ErpSection.tokens,
-                    onTap: () => setState(() => _section = _ErpSection.tokens),
+                    'History (${erp.invoices.length})',
+                    _tab == _ErpTab.history,
+                    onTap: () => setState(() => _tab = _ErpTab.history),
                   ),
                   const SizedBox(width: 8),
                   FilterChipPill(
-                    'Customer Khata',
-                    _section == _ErpSection.khata,
-                    onTap: () => setState(() => _section = _ErpSection.khata),
+                    'Reports',
+                    _tab == _ErpTab.reports,
+                    onTap: () => setState(() => _tab = _ErpTab.reports),
                   ),
                   const SizedBox(width: 8),
                   FilterChipPill(
-                    'Setup & Backup',
-                    _section == _ErpSection.setup,
-                    onTap: () => setState(() => _section = _ErpSection.setup),
+                    'More',
+                    _tab == _ErpTab.more,
+                    onTap: () => setState(() => _tab = _ErpTab.more),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 12),
 
-            if (_section == _ErpSection.overview) _buildOverviewSection(c, erp, summary, monthReport),
-            if (_section == _ErpSection.bills) _buildBillsAndReportsSection(c, erp),
-            if (_section == _ErpSection.tokens) _buildTokensSection(c, erp),
-            if (_section == _ErpSection.khata) _buildKhataSection(c, erp, summary),
-            if (_section == _ErpSection.setup) _buildSetupSection(c, erp, summary),
+            if (_tab == _ErpTab.dashboard)
+              _buildDashboard(c, erp, todayReport, monthReport),
+            if (_tab == _ErpTab.history) _buildHistory(c, erp),
+            if (_tab == _ErpTab.reports) _buildReports(c, erp),
+            if (_tab == _ErpTab.more) _buildMore(c, erp),
           ],
         ),
       ),
     );
   }
 
-  Widget _heroStat(String label, String value) => Expanded(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: AppType.caption(Colors.white.withValues(alpha: 0.8))),
-              const SizedBox(height: 1),
-              Text(
-                value,
-                style: AppType.label(Colors.white),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ),
-      );
+  // ── 1. Dashboard ───────────────────────────────────────────────────────────
 
-  // ── 1. Overview Dashboard ──────────────────────────────────────────────────
-
-  Widget _buildOverviewSection(
+  Widget _buildDashboard(
     AppPalette c,
     ErpStore erp,
-    ErpDailySummary summary,
+    ErpPeriodReport todayReport,
     ErpPeriodReport monthReport,
   ) {
-    final (tStart, tEnd, _) = _rangeBounds(_ReportRange.today);
-    final todayReport = erp.periodReport(startMs: tStart, endMs: tEnd);
+    final allTimeRep = erp.periodReport(
+      startMs: 0,
+      endMs: DateTime.now().millisecondsSinceEpoch + 86400000,
+    );
+    final topByQty = List<ErpServiceUsageStat>.of(allTimeRep.topServices)
+      ..sort((a, b) => b.count.compareTo(a.count));
     final recentBills = erp.invoices.take(5).toList();
-    final pendingReminders = erp.reminders.where((r) => !r.isDone).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // 5-Card KPI Horizontal Strip
+        SizedBox(
+          height: 88,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              _kpiCard(
+                c,
+                label: "Today's Income",
+                value: formatInr(todayReport.totalCollectedPaise, compactWhole: true),
+                badge: 'CASH+UPI',
+              ),
+              _kpiCard(
+                c,
+                label: "Today's Bills",
+                value: '${todayReport.billsCount}',
+                badge: 'COUNT',
+              ),
+              _kpiCard(
+                c,
+                label: 'Customers',
+                value: '${erp.customers.length}',
+                badge: 'CRM',
+              ),
+              _kpiCard(
+                c,
+                label: 'Services',
+                value: '${erp.services.length}',
+                badge: 'RATES',
+              ),
+              _kpiCard(
+                c,
+                label: 'Monthly Income',
+                value: formatInr(monthReport.totalCollectedPaise, compactWhole: true),
+                badge: 'MONTH',
+              ),
+            ],
+          ),
+        ),
+
+        // Quick Actions 2x2 Grid
         const GroupLabel('Quick Actions', first: true),
         Row(
           children: [
             _quickTile(
               c,
               icon: Mdi.receiptTextOutline,
-              title: 'New Bill POS',
-              subtitle: 'Cart, GST, PDF & UPI QR',
+              title: 'New Bill',
+              subtitle: 'Open Billing POS',
               onTap: () => _openPos(),
             ),
             const SizedBox(width: 10),
             _quickTile(
               c,
-              icon: Mdi.clipboardListOutline,
-              title: 'Naya Kaam',
-              subtitle: 'Token ${erp.nextTokenNumber(summary.dayKey)}',
-              onTap: () => showNewWorkOrderSheet(context, widget.appState),
+              icon: Mdi.accountPlusOutline,
+              title: 'Add Customer',
+              subtitle: '${erp.customers.length} saved',
+              onTap: () => showAddCustomerSheet(context, widget.appState),
             ),
           ],
         ),
@@ -474,61 +410,53 @@ class _ErpScreenState extends State<ErpScreen> {
           children: [
             _quickTile(
               c,
-              icon: Mdi.accountPlusOutline,
-              title: 'Add Customer',
-              subtitle: '${erp.customers.length} saved',
-              onTap: () => showAddCustomerSheet(context, widget.appState),
+              icon: Mdi.clipboardListOutline,
+              title: 'Manage Services',
+              subtitle: 'Rate Card (${erp.services.length})',
+              onTap: () => _openMoreSubPage(_MorePage.services),
             ),
             const SizedBox(width: 10),
             _quickTile(
               c,
-              icon: Mdi.chartBar,
-              title: 'Sales Reports',
-              subtitle: 'Daily & monthly split',
-              onTap: () => setState(() => _section = _ErpSection.bills),
+              icon: Mdi.tuneVariant,
+              title: 'Invoice Settings',
+              subtitle: '4 Templates & Border',
+              onTap: () => _openMoreSubPage(_MorePage.settings),
             ),
           ],
         ),
 
-        const GroupLabel('Today Payment Breakdown'),
-        GroupCard(
-          children: [
-            ListRow(
-              title: 'Cash Collected',
-              leading: MdiIcon(Mdi.cashMultiple, size: 20, color: c.accent),
-              value: formatInr(todayReport.cashPaise, compactWhole: true),
+        // Today's Summary Dark Red Card
+        const GroupLabel("Today's Summary"),
+        GlowSurface(
+          colors: c.hero,
+          radius: AppRadii.group,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                _modeBox('Cash', formatInr(todayReport.cashPaise, compactWhole: true)),
+                const SizedBox(width: 8),
+                _modeBox('UPI', formatInr(todayReport.upiPaise, compactWhole: true)),
+                const SizedBox(width: 8),
+                _modeBox('Card', formatInr(todayReport.cardPaise + todayReport.bankPaise, compactWhole: true)),
+              ],
             ),
-            ListRow(
-              title: 'UPI / QR Collected',
-              leading: MdiIcon(Mdi.qrcode, size: 20, color: c.accent),
-              value: formatInr(todayReport.upiPaise, compactWhole: true),
-            ),
-            ListRow(
-              title: 'Bank / Card',
-              leading: MdiIcon(Mdi.walletOutline, size: 20, color: c.accent),
-              value: formatInr(todayReport.bankPaise, compactWhole: true),
-            ),
-            ListRow(
-              title: 'Shop Expenses / Wallet Out',
-              leading: MdiIcon(Mdi.currencyInr, size: 20, color: c.sub),
-              value: '-${formatInr(summary.expensePaise + summary.walletTopupPaise, compactWhole: true)}',
-              onTap: () => setState(() => _section = _ErpSection.setup),
-              chevron: true,
-            ),
-          ],
+          ),
         ),
 
+        // Recent Bills (Last 5)
         GroupLabel(
           'Recent Bills',
-          actionLabel: erp.invoices.isNotEmpty ? 'All Bills' : null,
-          onAction: () => setState(() => _section = _ErpSection.bills),
+          actionLabel: erp.invoices.isNotEmpty ? 'All History' : null,
+          onAction: () => setState(() => _tab = _ErpTab.history),
         ),
         if (recentBills.isEmpty)
           GroupCard(
             children: [
               ListRow(
                 title: 'No bills generated yet',
-                subtitle: 'Tap "+ New Bill POS" above to create your first bill with A4/Thermal PDF.',
+                subtitle: 'Tap "New Bill" above to create your first GST & UPI QR bill.',
                 leading: MdiIcon(Mdi.receiptOutline, size: 22, color: c.accent),
                 onTap: () => _openPos(),
                 chevron: true,
@@ -542,53 +470,31 @@ class _ErpScreenState extends State<ErpScreen> {
                 ListRow(
                   title: '${inv.receiptNo} • ${inv.customerName}',
                   subtitle: '${erpShortDateTime(inv.issuedAt)} • ${paymentModeLabel(inv.paymentMode)}',
-                  value: inv.duePaise > 0
-                      ? 'Due ${formatInr(inv.duePaise, compactWhole: true)}'
-                      : formatInr(inv.totalPaise, compactWhole: true),
-                  leading: MdiIcon(Mdi.filePdfBox, size: 22, color: c.accent),
-                  onTap: () => generateAndOpenReceiptPdf(
+                  value: formatInr(inv.totalPaise, compactWhole: true),
+                  leading: MdiIcon(Mdi.filePdfBox, size: 21, color: c.accent),
+                  chevron: true,
+                  onTap: () => showBillInvoiceModal(
                     context,
                     appState: widget.appState,
                     invoice: inv,
-                    format: _receiptFmt,
                     onOpenViewer: widget.onOpenViewer,
+                    onNewBill: () => _openPos(),
                   ),
                 ),
             ],
           ),
 
-        if (monthReport.topServices.isNotEmpty) ...[
-          const GroupLabel('Top Services This Month'),
+        // Top Services (by Total Quantity Sold)
+        if (topByQty.isNotEmpty) ...[
+          const GroupLabel('Top Services (by Quantity Sold)'),
           GroupCard(
             children: [
-              for (final s in monthReport.topServices.take(5))
+              for (final s in topByQty.take(5))
                 ListRow(
                   title: s.label,
-                  subtitle: '${s.count} billed',
+                  subtitle: '${s.count} sold',
                   value: formatInr(s.revenuePaise, compactWhole: true),
                   leading: MdiIcon(Mdi.chartBar, size: 19, color: c.accent),
-                ),
-            ],
-          ),
-        ],
-
-        if (pendingReminders.isNotEmpty) ...[
-          GroupLabel(
-            'Upcoming Reminders (${pendingReminders.length})',
-            actionLabel: '+ Add',
-            onAction: () => showAddReminderSheet(context, widget.appState),
-          ),
-          GroupCard(
-            children: [
-              for (final r in pendingReminders.take(3))
-                ListRow(
-                  title: r.title,
-                  subtitle: 'Due ${erpDayKey(r.remindAt)}',
-                  leading: MdiIcon(Mdi.bellOutline, size: 20, color: c.accent),
-                  trailing: IconButton(
-                    icon: MdiIcon(Mdi.check, size: 18, color: c.accent),
-                    onPressed: () => erp.toggleReminderDone(r.id),
-                  ),
                 ),
             ],
           ),
@@ -596,6 +502,66 @@ class _ErpScreenState extends State<ErpScreen> {
       ],
     );
   }
+
+  Widget _kpiCard(
+    AppPalette c, {
+    required String label,
+    required String value,
+    required String badge,
+  }) =>
+      Container(
+        width: 148,
+        margin: const EdgeInsets.only(right: 10),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(AppRadii.group),
+          border: Border.all(color: c.lineStrong, width: 0.7),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: c.accentSoft,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(badge, style: AppType.caption(c.accentInk).copyWith(fontSize: 10)),
+            ),
+            Text(
+              value,
+              style: AppType.title(c.ink).copyWith(fontSize: 18),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            Text(label, style: AppType.caption(c.sub), maxLines: 1, overflow: TextOverflow.ellipsis),
+          ],
+        ),
+      );
+
+  Widget _modeBox(String label, String val) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: AppType.caption(Colors.white.withValues(alpha: 0.8))),
+              Text(
+                val,
+                style: AppType.label(Colors.white),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+      );
 
   Widget _quickTile(
     AppPalette c, {
@@ -628,26 +594,20 @@ class _ErpScreenState extends State<ErpScreen> {
                   alignment: Alignment.center,
                   child: MdiIcon(icon, size: 20, color: c.accent),
                 ),
-                const SizedBox(height: 10),
-                Text(title, style: AppType.label(c.ink), maxLines: 1, overflow: TextOverflow.ellipsis),
-                const SizedBox(height: 2),
-                Text(subtitle, style: AppType.caption(c.sub), maxLines: 1, overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 8),
+                Text(title, style: AppType.label(c.ink)),
+                Text(subtitle, style: AppType.caption(c.sub)),
               ],
             ),
           ),
         ),
       );
 
-  // ── 2. Bills & Sales Reports ───────────────────────────────────────────────
+  // ── 2. History ─────────────────────────────────────────────────────────────
 
-  Widget _buildBillsAndReportsSection(AppPalette c, ErpStore erp) {
-    final (startMs, endMs, rangeLabel) = _rangeBounds(_reportRange);
-    final rep = erp.periodReport(startMs: startMs, endMs: endMs);
-    final q = _searchCtrl.text.trim().toLowerCase();
-
-    final filteredBills = erp.invoices.where((inv) {
-      if (_billFilter == _BillFilter.paid && inv.duePaise > 0) return false;
-      if (_billFilter == _BillFilter.due && inv.duePaise <= 0) return false;
+  Widget _buildHistory(AppPalette c, ErpStore erp) {
+    final q = _historySearchCtrl.text.trim().toLowerCase();
+    final bills = erp.invoices.where((inv) {
       if (q.isEmpty) return true;
       return inv.receiptNo.toLowerCase().contains(q) ||
           inv.customerName.toLowerCase().contains(q) ||
@@ -657,100 +617,21 @@ class _ErpScreenState extends State<ErpScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        GroupLabel(
-          'Sales & Profit Report ($rangeLabel)',
-          first: true,
-          actionLabel: _exporting ? 'Exporting...' : 'Export PDF',
-          onAction: () => _exportPeriodReportPdf(_reportRange),
-        ),
-        SizedBox(
-          height: 34,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            children: [
-              FilterChipPill('Today', _reportRange == _ReportRange.today, onTap: () => setState(() => _reportRange = _ReportRange.today)),
-              const SizedBox(width: 8),
-              FilterChipPill('7 Days', _reportRange == _ReportRange.week, onTap: () => setState(() => _reportRange = _ReportRange.week)),
-              const SizedBox(width: 8),
-              FilterChipPill('Month', _reportRange == _ReportRange.month, onTap: () => setState(() => _reportRange = _ReportRange.month)),
-              const SizedBox(width: 8),
-              FilterChipPill('All Time', _reportRange == _ReportRange.all, onTap: () => setState(() => _reportRange = _ReportRange.all)),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        GroupCard(
-          children: [
-            ListRow(
-              title: 'Total Billed (${rep.billsCount} bills)',
-              value: formatInr(rep.totalBilledPaise, compactWhole: true),
-              leading: MdiIcon(Mdi.receiptTextOutline, size: 19, color: c.accent),
-            ),
-            ListRow(
-              title: 'Total Collected',
-              value: formatInr(rep.totalCollectedPaise, compactWhole: true),
-              leading: MdiIcon(Mdi.cashPlus, size: 19, color: c.accent),
-            ),
-            ListRow(
-              title: 'Pending Udhar / Due',
-              value: formatInr(rep.totalDuePaise, compactWhole: true),
-              leading: MdiIcon(Mdi.walletOutline, size: 19, color: rep.totalDuePaise > 0 ? c.accent : c.sub),
-            ),
-            if (rep.taxPaise > 0 || rep.discountPaise > 0)
-              ListRow(
-                title: 'GST & Discounts',
-                subtitle: 'Discount -${formatInr(rep.discountPaise, compactWhole: true)}',
-                value: 'GST ${formatInr(rep.taxPaise, compactWhole: true)}',
-              ),
-            ListRow(
-              title: 'Mode Split (Cash / UPI / Bank)',
-              subtitle: 'Cash ${formatInr(rep.cashPaise, compactWhole: true)} • UPI ${formatInr(rep.upiPaise, compactWhole: true)} • Bank ${formatInr(rep.bankPaise, compactWhole: true)}',
-            ),
-          ],
-        ),
-
-        GroupLabel(
-          'Bill History (${filteredBills.length})',
-          actionLabel: '+ New Bill POS',
-          onAction: () => _openPos(),
-        ),
         SearchBox(
-          controller: _searchCtrl,
-          hint: 'Search receipt no, name, mobile...',
+          controller: _historySearchCtrl,
+          hint: 'Search Bill No (CSC-0001), name, mobile...',
           onChanged: (_) => setState(() {}),
         ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: SegmentedPill<_BillFilter>(
-                items: const [
-                  (_BillFilter.all, 'All'),
-                  (_BillFilter.paid, 'Paid'),
-                  (_BillFilter.due, 'Due'),
-                ],
-                value: _billFilter,
-                onChanged: (v) => setState(() => _billFilter = v),
-              ),
-            ),
-          ],
+        GroupLabel(
+          'Bills History (${bills.length})',
+          actionLabel: '+ New Bill',
+          onAction: () => _openPos(),
         ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          children: [
-            FilterChipPill('A4 PDF', _receiptFmt == ReceiptFormat.a4, onTap: () => setState(() => _receiptFmt = ReceiptFormat.a4)),
-            FilterChipPill('80mm', _receiptFmt == ReceiptFormat.thermal80, onTap: () => setState(() => _receiptFmt = ReceiptFormat.thermal80)),
-            FilterChipPill('58mm', _receiptFmt == ReceiptFormat.thermal58, onTap: () => setState(() => _receiptFmt = ReceiptFormat.thermal58)),
-          ],
-        ),
-        const SizedBox(height: 10),
-
-        if (filteredBills.isEmpty)
+        if (bills.isEmpty)
           EmptyState(
             graphic: const DocGlyph(),
             title: 'No matching bills',
-            subtitle: 'Generate a bill in New Bill POS to see full history and reprint receipts anytime.',
+            subtitle: 'Generated bills appear here sorted newest first.',
             actions: [
               AppBtn(
                 '+ New Bill POS',
@@ -763,98 +644,82 @@ class _ErpScreenState extends State<ErpScreen> {
         else
           GroupCard(
             children: [
-              for (final inv in filteredBills)
+              for (final inv in bills)
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: c.accentSoft,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(inv.receiptNo, style: AppType.caption(c.accentInk)),
+                          ),
+                          const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              '${inv.receiptNo} • ${inv.customerName}',
+                              inv.customerName,
                               style: AppType.item(c.ink),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          const SizedBox(width: 8),
                           Text(
                             formatInr(inv.totalPaise, compactWhole: true),
                             style: AppType.label(c.ink),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 3),
+                      const SizedBox(height: 4),
                       Text(
                         '${erpShortDateTime(inv.issuedAt)} • ${inv.items.length} item(s) • ${paymentModeLabel(inv.paymentMode)}'
-                        '${inv.customerPhone.isNotEmpty ? ' • ${inv.customerPhone}' : ''}',
+                        '${inv.duePaise > 0 ? ' • Due ${formatInr(inv.duePaise, compactWhole: true)}' : ''}',
                         style: AppType.small(c.sub),
                       ),
                       const SizedBox(height: 8),
-                      Row(
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
                         children: [
-                          if (inv.duePaise > 0) ...[
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: c.accentSoft,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                'Due ${formatInr(inv.duePaise, compactWhole: true)}',
-                                style: AppType.caption(c.accentInk),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            FilterChipPill(
-                              'Collect Due',
-                              true,
-                              onTap: () => showCollectBillDueSheet(context, widget.appState, inv),
-                            ),
-                          ] else
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFDCFCE7),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                'PAID',
-                                style: AppType.caption(const Color(0xFF15803D)),
-                              ),
-                            ),
-                          const Spacer(),
-                          IconButton(
-                            tooltip: 'Reprint PDF',
-                            icon: MdiIcon(Mdi.printerOutline, size: 19, color: c.accent),
-                            onPressed: () => generateAndOpenReceiptPdf(
+                          FilterChipPill(
+                            'View / Edit',
+                            false,
+                            onTap: () => _openPos(editing: inv),
+                          ),
+                          FilterChipPill(
+                            'Print / Modal',
+                            true,
+                            onTap: () => showBillInvoiceModal(
                               context,
                               appState: widget.appState,
                               invoice: inv,
-                              format: _receiptFmt,
                               onOpenViewer: widget.onOpenViewer,
+                              onNewBill: () => _openPos(),
                             ),
                           ),
-                          IconButton(
-                            tooltip: 'Share WhatsApp',
-                            icon: MdiIcon(Mdi.whatsapp, size: 19, color: c.accent),
-                            onPressed: () {
-                              final msg = StringBuffer()
-                                ..writeln('*${erp.profile.shopName}*')
-                                ..writeln('Receipt: ${inv.receiptNo}')
-                                ..writeln('Customer: ${inv.customerName}')
-                                ..writeln('Total: ${formatInr(inv.totalPaise, compactWhole: true)}')
-                                ..writeln('Paid: ${formatInr(inv.paidPaise, compactWhole: true)}');
-                              if (inv.duePaise > 0) {
-                                msg.writeln('Balance Due: ${formatInr(inv.duePaise, compactWhole: true)}');
-                              }
-                              shareWhatsAppOrText(
+                          if (inv.duePaise > 0)
+                            FilterChipPill(
+                              'Collect Due',
+                              false,
+                              onTap: () => showCollectBillDueSheet(context, widget.appState, inv),
+                            ),
+                          FilterChipPill(
+                            'Delete',
+                            false,
+                            onTap: () async {
+                              final ok = await showConfirmDialog(
                                 context,
-                                phone: inv.customerPhone,
-                                message: msg.toString(),
+                                title: 'Delete Bill ${inv.receiptNo}?',
+                                message: 'This removes the bill from History and reconciles Customer Khata.',
+                                confirmLabel: 'Delete',
+                                danger: true,
                               );
+                              if (ok) erp.deleteInvoice(inv.id);
                             },
                           ),
                         ],
@@ -868,358 +733,392 @@ class _ErpScreenState extends State<ErpScreen> {
     );
   }
 
-  // ── 3. Work Order Tokens ───────────────────────────────────────────────────
+  // ── 3. Reports (Start/End Pickers + Daily Income Bar Chart + Top Services) ─
 
-  Widget _buildTokensSection(AppPalette c, ErpStore erp) {
-    final q = _searchCtrl.text.trim().toLowerCase();
-    final filtered = erp.workOrders.where((o) {
-      if (_statusFilter != null && o.status != _statusFilter) return false;
-      if (q.isEmpty) return true;
-      return o.title.toLowerCase().contains(q) ||
-          o.customerName.toLowerCase().contains(q) ||
-          o.customerPhone.toLowerCase().contains(q) ||
-          o.tokenNumber.toLowerCase().contains(q) ||
-          o.portalRefNo.toLowerCase().contains(q);
-    }).toList();
+  Widget _buildReports(AppPalette c, ErpStore erp) {
+    final rep = _generatedReport ?? _computeActiveReport(erp);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SearchBox(
-          controller: _searchCtrl,
-          hint: 'Search token, customer, application ref...',
-          onChanged: (_) => setState(() {}),
-        ),
-        const SizedBox(height: 10),
-        SizedBox(
-          height: 36,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            children: [
-              FilterChipPill('All', _statusFilter == null, onTap: () => setState(() => _statusFilter = null)),
-              const SizedBox(width: 8),
-              for (final s in const [
-                WorkOrderStatus.queued,
-                WorkOrderStatus.inProgress,
-                WorkOrderStatus.submitted,
-                WorkOrderStatus.portalHold,
-                WorkOrderStatus.readyForPickup,
-                WorkOrderStatus.delivered,
-              ]) ...[
-                FilterChipPill(
-                  workOrderStatusLabel(s),
-                  _statusFilter == s,
-                  onTap: () => setState(() => _statusFilter = _statusFilter == s ? null : s),
-                ),
-                const SizedBox(width: 8),
-              ],
-            ],
-          ),
-        ),
         GroupLabel(
-          'Token Queue (${filtered.length})',
-          actionLabel: '+ Naya Kaam',
-          onAction: () => showNewWorkOrderSheet(context, widget.appState),
+          'Date Range',
+          first: true,
+          actionLabel: _exportingPdf ? 'Exporting...' : 'Export Report PDF',
+          onAction: () => _exportReportPdf(erp, rep),
         ),
-        if (filtered.isEmpty)
-          EmptyState(
-            graphic: const DocGlyph(),
-            title: erp.workOrders.isEmpty ? 'No tokens yet' : 'No matching tokens',
-            subtitle: 'Track Caste/Income/Domicile, PAN, Ayushman or Ration jobs with token numbers.',
-            actions: [
-              AppBtn(
-                '+ Naya Kaam',
-                icon: Mdi.plus,
-                kind: BtnKind.accent,
-                onTap: () => showNewWorkOrderSheet(context, widget.appState),
-              ),
-            ],
-          )
-        else
-          GroupCard(
-            children: [
-              for (final o in filtered) _workOrderRow(c, erp, o),
-            ],
-          ),
-      ],
-    );
-  }
-
-  Widget _workOrderRow(AppPalette c, ErpStore erp, ErpWorkOrder o) {
-    final (sBg, sFg) = _statusColors(c, o.status);
-    return ListRow(
-      title: '${o.tokenNumber} • ${o.title}',
-      subtitle: '${o.customerName}${o.portalRefNo.isNotEmpty ? ' • Ref ${o.portalRefNo}' : ''}',
-      value: o.duePaise > 0
-          ? 'Due ${formatInr(o.duePaise, compactWhole: true)}'
-          : formatInr(o.totalBillPaise, compactWhole: true),
-      leading: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(color: sBg, borderRadius: BorderRadius.circular(8)),
-        child: Text(workOrderStatusLabel(o.status), style: AppType.caption(sFg)),
-      ),
-      chevron: true,
-      onTap: () => showWorkOrderDetailSheet(
-        context,
-        appState: widget.appState,
-        orderId: o.id,
-        onOpenViewer: widget.onOpenViewer,
-      ),
-    );
-  }
-
-  // ── 4. Customer Khata ──────────────────────────────────────────────────────
-
-  Widget _buildKhataSection(AppPalette c, ErpStore erp, ErpDailySummary summary) {
-    final q = _searchCtrl.text.trim().toLowerCase();
-    final custs = erp.customers.where((cust) {
-      if (cust.isArchived) return false;
-      if (_khataOnlyDue && cust.balancePaise <= 0) return false;
-      if (q.isEmpty) return true;
-      return cust.name.toLowerCase().contains(q) ||
-          cust.phone.toLowerCase().contains(q) ||
-          cust.villageWard.toLowerCase().contains(q);
-    }).toList();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
         GroupCard(
           children: [
-            ListRow(
-              title: 'Total Market Udhar Receivable',
-              subtitle: '${erp.customers.where((e) => e.balancePaise > 0).length} customers with pending balance',
-              value: formatInr(summary.totalOutstandingUdharPaise, compactWhole: true),
-              leading: MdiIcon(Mdi.walletOutline, size: 22, color: c.accent),
-              trailing: IconButton(
-                icon: MdiIcon(Mdi.accountPlusOutline, size: 21, color: c.accent),
-                onPressed: () => showAddCustomerSheet(context, widget.appState),
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _dateTile(
+                          c,
+                          label: 'Start Date',
+                          value: erpDayKey(_reportStart.millisecondsSinceEpoch),
+                          onTap: () => _pickReportDate(isStart: true),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _dateTile(
+                          c,
+                          label: 'End Date',
+                          value: erpDayKey(_reportEnd.millisecondsSinceEpoch),
+                          onTap: () => _pickReportDate(isStart: false),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      FilterChipPill(
+                        'Last 7 Days',
+                        false,
+                        onTap: () => setState(() {
+                          final now = DateTime.now();
+                          _reportEnd = DateTime(now.year, now.month, now.day);
+                          _reportStart = _reportEnd.subtract(const Duration(days: 6));
+                          _generatedReport = _computeActiveReport(erp);
+                        }),
+                      ),
+                      FilterChipPill(
+                        'This Month',
+                        false,
+                        onTap: () => setState(() {
+                          final now = DateTime.now();
+                          _reportStart = DateTime(now.year, now.month, 1);
+                          _reportEnd = DateTime(now.year, now.month, now.day);
+                          _generatedReport = _computeActiveReport(erp);
+                        }),
+                      ),
+                      FilterChipPill(
+                        'Generate Report',
+                        true,
+                        onTap: () => setState(() => _generatedReport = _computeActiveReport(erp)),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ],
         ),
-        const SizedBox(height: 10),
-        SearchBox(
-          controller: _searchCtrl,
-          hint: 'Search customer name, mobile, village...',
-          onChanged: (_) => setState(() {}),
-        ),
-        const SizedBox(height: 10),
-        Row(
+
+        const GroupLabel('Daily Income Bar Chart'),
+        GroupCard(
           children: [
-            FilterChipPill('All Customers', !_khataOnlyDue, onTap: () => setState(() => _khataOnlyDue = false)),
-            const SizedBox(width: 8),
-            FilterChipPill('Udhar Only', _khataOnlyDue, onTap: () => setState(() => _khataOnlyDue = true)),
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: rep.dailyPoints.isEmpty
+                  ? Text('No bills in selected date range.', style: AppType.small(c.sub))
+                  : _DailyIncomeBarChart(
+                      points: rep.dailyPoints,
+                      barColor: c.accent,
+                      labelColor: c.sub,
+                      gridColor: c.line,
+                      valueColor: c.ink,
+                    ),
+            ),
           ],
         ),
-        GroupLabel(
-          'Customer Ledger (${custs.length})',
-          actionLabel: '+ Add Customer',
-          onAction: () => showAddCustomerSheet(context, widget.appState),
+
+        const GroupLabel('Payment Modes Breakdown'),
+        GroupCard(
+          children: [
+            ListRow(
+              title: 'Cash Total',
+              value: formatInr(rep.cashPaise, compactWhole: true),
+              leading: MdiIcon(Mdi.cashMultiple, size: 19, color: c.accent),
+            ),
+            ListRow(
+              title: 'UPI Total',
+              value: formatInr(rep.upiPaise, compactWhole: true),
+              leading: MdiIcon(Mdi.qrcode, size: 19, color: c.accent),
+            ),
+            ListRow(
+              title: 'Card / Bank Total',
+              value: formatInr(rep.cardPaise + rep.bankPaise, compactWhole: true),
+              leading: MdiIcon(Mdi.walletOutline, size: 19, color: c.accent),
+            ),
+            ListRow(
+              title: 'Period Total (${rep.billsCount} bills)',
+              value: formatInr(rep.totalBilledPaise, compactWhole: true),
+              leading: MdiIcon(Mdi.chartBar, size: 19, color: c.accent),
+            ),
+          ],
         ),
-        if (custs.isEmpty)
-          EmptyState(
-            graphic: MdiIcon(Mdi.accountGroupOutline, size: 54, color: c.accent),
-            title: 'No matching customers',
-            subtitle: 'Add CSC customers to manage Udhar/Jama khata and quick 10-digit billing lookup.',
-            actions: [
-              AppBtn(
-                '+ Add Customer',
-                icon: Mdi.accountPlusOutline,
-                kind: BtnKind.accent,
-                onTap: () => showAddCustomerSheet(context, widget.appState),
-              ),
-            ],
-          )
-        else
-          GroupCard(
-            children: [
-              for (final cust in custs)
+
+        const GroupLabel('Top Services (by Revenue)'),
+        GroupCard(
+          children: [
+            if (rep.topServices.isEmpty)
+              const ListRow(title: 'No services sold in selected range')
+            else
+              for (final s in rep.topServices)
                 ListRow(
-                  title: cust.name,
-                  subtitle: [
-                    if (cust.phone.isNotEmpty) cust.phone,
-                    if (cust.villageWard.isNotEmpty) cust.villageWard,
-                  ].join(' • '),
-                  value: cust.balancePaise > 0
-                      ? 'Udhar ${formatInr(cust.balancePaise, compactWhole: true)}'
-                      : cust.balancePaise < 0
-                          ? 'Adv ${formatInr(cust.balancePaise.abs(), compactWhole: true)}'
-                          : 'Clear',
-                  leading: Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: c.accentSoft,
-                      borderRadius: BorderRadius.circular(11),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      cust.name.isNotEmpty ? cust.name[0].toUpperCase() : 'C',
-                      style: AppType.label(c.accentInk),
-                    ),
-                  ),
-                  trailing: IconButton(
-                    tooltip: 'Create Bill',
-                    icon: MdiIcon(Mdi.receiptOutline, size: 19, color: c.accent),
-                    onPressed: () => _openPos(customer: cust),
-                  ),
-                  onTap: () => showCustomerKhataSheet(
-                    context,
-                    appState: widget.appState,
-                    customerId: cust.id,
-                  ),
+                  title: s.label,
+                  subtitle: '${s.count} sold',
+                  value: formatInr(s.revenuePaise, compactWhole: true),
+                  leading: MdiIcon(Mdi.receiptTextOutline, size: 19, color: c.accent),
                 ),
-            ],
-          ),
+          ],
+        ),
       ],
     );
   }
 
-  // ── 5. Setup, Rate Card, Cashbook & Backup ─────────────────────────────────
+  Widget _dateTile(
+    AppPalette c, {
+    required String label,
+    required String value,
+    required VoidCallback onTap,
+  }) =>
+      InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadii.control),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: c.sunken,
+            borderRadius: BorderRadius.circular(AppRadii.control),
+            border: Border.all(color: c.line),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: AppType.caption(c.sub)),
+              const SizedBox(height: 2),
+              Text(value, style: AppType.label(c.ink)),
+            ],
+          ),
+        ),
+      );
 
-  Widget _buildSetupSection(
-    AppPalette c,
-    ErpStore erp,
-    ErpDailySummary summary,
-  ) {
-    final allServices = erp.services;
-    final filteredServices = _serviceCatFilter == 'All'
-        ? allServices
-        : allServices.where((s) => s.category == _serviceCatFilter).toList();
+  // ── 4. More Modules (Profile, Services, Customers, Settings, Data & Sync, Work Tokens)
+
+  Widget _buildMore(AppPalette c, ErpStore erp) {
+    if (_morePage != _MorePage.menu) {
+      final pageTitle = switch (_morePage) {
+        _MorePage.profile => 'Center Profile & QR',
+        _MorePage.services => 'Services Rate Card',
+        _MorePage.customers => 'Customers CRM',
+        _MorePage.settings => 'Invoice Settings',
+        _MorePage.data => 'Data & Google Sheets Sync',
+        _MorePage.tokens => 'Work Tokens & Cashbook',
+        _MorePage.menu => 'More',
+      };
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              BackHeader(
+                pageTitle,
+                onBack: () => setState(() => _morePage = _MorePage.menu),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (_morePage == _MorePage.profile) ErpProfileView(appState: widget.appState),
+          if (_morePage == _MorePage.services) ErpServicesView(appState: widget.appState),
+          if (_morePage == _MorePage.customers)
+            ErpCustomersView(
+              appState: widget.appState,
+              onUseForBill: (cust) => _openPos(customer: cust),
+            ),
+          if (_morePage == _MorePage.settings) ErpInvoiceSettingsView(appState: widget.appState),
+          if (_morePage == _MorePage.data) ErpDataSyncView(appState: widget.appState),
+          if (_morePage == _MorePage.tokens)
+            ErpWorkTokensView(appState: widget.appState, onOpenViewer: widget.onOpenViewer),
+        ],
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const GroupLabel('Shop Profile & Invoice Setup', first: true),
+        const GroupLabel('CSC Billing & Center Setup', first: true),
         GroupCard(
           children: [
             ListRow(
-              title: erp.profile.shopName,
-              subtitle: erp.profile.upiId.isNotEmpty
-                  ? 'UPI QR active: ${erp.profile.upiId}'
-                  : 'Tap to add Shop Name, CSC ID, UPI ID & GSTIN',
-              leading: MdiIcon(Mdi.storefrontOutline, size: 22, color: c.accent),
+              title: 'Profile (Center Logo & UPI QR)',
+              subtitle: erp.profile.cscId.isNotEmpty
+                  ? '${erp.profile.shopName} • CSC: ${erp.profile.cscId}'
+                  : 'Set Center Name, VLE, CSC ID, Mobile, Logo & QR',
+              leading: MdiIcon(Mdi.storeOutline, size: 21, color: c.accent),
               chevron: true,
-              onTap: () => showShopProfileSheet(context, widget.appState),
+              onTap: () => setState(() => _morePage = _MorePage.profile),
+            ),
+            ListRow(
+              title: 'Services (${erp.services.length})',
+              subtitle: 'Government, Banking, Insurance, Recharge & Other rates',
+              leading: MdiIcon(Mdi.receiptTextOutline, size: 21, color: c.accent),
+              chevron: true,
+              onTap: () => setState(() => _morePage = _MorePage.services),
+            ),
+            ListRow(
+              title: 'Customers (${erp.customers.length})',
+              subtitle: 'Search customers, "Use for Bill" & Udhar Khata',
+              leading: MdiIcon(Mdi.accountGroupOutline, size: 21, color: c.accent),
+              chevron: true,
+              onTap: () => setState(() => _morePage = _MorePage.customers),
+            ),
+            ListRow(
+              title: 'Invoice Settings & Templates',
+              subtitle: '4 Templates, Primary Colors, Borders & Live Preview',
+              leading: MdiIcon(Mdi.tuneVariant, size: 21, color: c.accent),
+              chevron: true,
+              onTap: () => setState(() => _morePage = _MorePage.settings),
+            ),
+            ListRow(
+              title: 'Data & Google Sheets Master Sync',
+              subtitle: 'JSON Backup/Restore & 4-in-1 Google Sheets live sync',
+              leading: MdiIcon(Mdi.cloudSyncOutline, size: 21, color: c.accent),
+              chevron: true,
+              onTap: () => setState(() => _morePage = _MorePage.data),
             ),
           ],
         ),
-
-        GroupLabel(
-          'Service Rate Card (${filteredServices.length})',
-          actionLabel: '+ Add Service',
-          onAction: () => showServiceRateSheet(context, widget.appState),
-        ),
-        SizedBox(
-          height: 34,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            children: [
-              for (final cat in ['All', ...kErpServiceCategories]) ...[
-                FilterChipPill(
-                  cat,
-                  _serviceCatFilter == cat,
-                  onTap: () => setState(() => _serviceCatFilter = cat),
-                ),
-                const SizedBox(width: 8),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        GroupCard(
-          children: [
-            for (final s in filteredServices)
-              ListRow(
-                title: s.nameEn,
-                subtitle: '${s.category} • Fee ${formatInr(s.defaultFeePaise, compactWhole: true)}'
-                    '${s.govtChallanPaise > 0 ? ' + Govt ${formatInr(s.govtChallanPaise, compactWhole: true)}' : ''}',
-                value: formatInr(s.totalChargePaise, compactWhole: true),
-                trailing: IconButton(
-                  icon: MdiIcon(Mdi.trashCanOutline, size: 18, color: c.sub),
-                  onPressed: () => erp.deleteService(s.id),
-                ),
-                onTap: () => showServiceRateSheet(context, widget.appState, existing: s),
-              ),
-          ],
-        ),
-
-        GroupLabel(
-          'Daily Cashbook & Shop Expenses',
-          actionLabel: '+ Add Entry',
-          onAction: () => showAddCashEntrySheet(context, widget.appState),
-        ),
+        const GroupLabel('Counter Operations'),
         GroupCard(
           children: [
             ListRow(
-              title: 'Today Net Cash',
-              subtitle: 'Expenses ${formatInr(summary.expensePaise, compactWhole: true)} • Wallet ${formatInr(summary.walletTopupPaise, compactWhole: true)}',
-              value: formatInr(summary.netCashPaise, compactWhole: true),
-              leading: MdiIcon(Mdi.cashMultiple, size: 20, color: c.accent),
-            ),
-            for (final ce in erp.cashEntries.take(8))
-              ListRow(
-                title: ce.title,
-                subtitle: '${ce.category} • ${erpShortDateTime(ce.entryAt)}',
-                value: formatInr(ce.amountPaise, compactWhole: true),
-                trailing: IconButton(
-                  icon: MdiIcon(Mdi.close, size: 17, color: c.sub),
-                  onPressed: () => erp.deleteCashEntry(ce.id),
-                ),
-              ),
-          ],
-        ),
-
-        GroupLabel(
-          'Govt Portals',
-          actionLabel: '+ Add Portal',
-          onAction: () => showAddBookmarkSheet(context, widget.appState),
-        ),
-        GroupCard(
-          children: [
-            for (final bm in erp.bookmarks.take(8))
-              ListRow(
-                title: bm.name,
-                subtitle: bm.category,
-                leading: MdiIcon(Mdi.web, size: 20, color: c.accent),
-                trailing: IconButton(
-                  icon: MdiIcon(bm.isPinned ? Mdi.pin : Mdi.pinOutline, size: 18, color: bm.isPinned ? c.accent : c.sub),
-                  onPressed: () => erp.toggleBookmarkPin(bm.id),
-                ),
-                onTap: () => PlatformFiles.openUrl(bm.url),
-              ),
-          ],
-        ),
-
-        const GroupLabel('Offline JSON Backup & Recovery'),
-        GroupCard(
-          children: [
-            ListRow(
-              title: 'Export JSON Backup',
-              subtitle: 'Save & share all bills, customers, khata and rates as .json',
-              leading: MdiIcon(Mdi.downloadOutline, size: 21, color: c.accent),
+              title: 'Work Tokens, Cashbook & Portals',
+              subtitle: '+ Naya Kaam tokens (${erp.workOrders.length}), expenses & govt links',
+              leading: MdiIcon(Mdi.clipboardListOutline, size: 21, color: c.accent),
               chevron: true,
-              onTap: _exportJsonBackup,
-            ),
-            ListRow(
-              title: 'Restore from JSON Backup',
-              subtitle: 'Import an exported ProCscTools ERP .json file',
-              leading: MdiIcon(Mdi.restore, size: 21, color: c.accent),
-              chevron: true,
-              onTap: _importJsonBackup,
-            ),
-            ListRow(
-              title: 'Clear Transactional Data',
-              subtitle: 'Erase bills, khata and tokens while keeping Shop Profile',
-              leading: MdiIcon(Mdi.deleteOutline, size: 21, color: c.accent),
-              danger: true,
-              chevron: true,
-              onTap: _resetErpData,
+              onTap: () => setState(() => _morePage = _MorePage.tokens),
             ),
           ],
         ),
       ],
     );
   }
+}
+
+// ── Pure-Flutter CustomPaint Daily Income Bar Chart ──────────────────────────
+
+class _DailyIncomeBarChart extends StatelessWidget {
+  final List<ErpDailyIncomePoint> points;
+  final Color barColor;
+  final Color labelColor;
+  final Color gridColor;
+  final Color valueColor;
+
+  const _DailyIncomeBarChart({
+    required this.points,
+    required this.barColor,
+    required this.labelColor,
+    required this.gridColor,
+    required this.valueColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = points.length > 10 ? points.sublist(points.length - 10) : points;
+    var maxPaise = 100;
+    for (final pt in visible) {
+      final v = pt.billedPaise > pt.collectedPaise ? pt.billedPaise : pt.collectedPaise;
+      if (v > maxPaise) maxPaise = v;
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: 150,
+          child: CustomPaint(
+            painter: _BarChartPainter(
+              points: visible,
+              maxPaise: maxPaise,
+              barColor: barColor,
+              gridColor: gridColor,
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            for (final pt in visible)
+              Expanded(
+                child: Column(
+                  children: [
+                    Text(
+                      formatInr(pt.billedPaise, compactWhole: true),
+                      style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: valueColor),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      pt.dayKey.length >= 10 ? pt.dayKey.substring(5) : pt.dayKey,
+                      style: TextStyle(fontSize: 9.5, color: labelColor),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _BarChartPainter extends CustomPainter {
+  final List<ErpDailyIncomePoint> points;
+  final int maxPaise;
+  final Color barColor;
+  final Color gridColor;
+
+  const _BarChartPainter({
+    required this.points,
+    required this.maxPaise,
+    required this.barColor,
+    required this.gridColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final gridPaint = Paint()
+      ..color = gridColor
+      ..strokeWidth = 0.8;
+    for (var i = 0; i <= 3; i++) {
+      final y = size.height * (i / 3.0);
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+    }
+
+    if (points.isEmpty) return;
+    final slotW = size.width / points.length;
+    final barW = (slotW * 0.48).clamp(8.0, 28.0).toDouble();
+    final fillPaint = Paint()..color = barColor;
+
+    for (var i = 0; i < points.length; i++) {
+      final pt = points[i];
+      final val = pt.billedPaise > 0 ? pt.billedPaise : pt.collectedPaise;
+      final frac = (val / maxPaise).clamp(0.0, 1.0).toDouble();
+      final barH = (size.height - 8) * frac;
+      final left = i * slotW + (slotW - barW) / 2;
+      final rect = RRect.fromRectAndCorners(
+        Rect.fromLTWH(left, size.height - barH, barW, barH),
+        topLeft: const Radius.circular(6),
+        topRight: const Radius.circular(6),
+      );
+      canvas.drawRRect(rect, fillPaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BarChartPainter old) =>
+      old.points != points || old.maxPaise != maxPaise || old.barColor != barColor;
 }
