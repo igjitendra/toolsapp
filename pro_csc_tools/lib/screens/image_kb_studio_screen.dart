@@ -527,7 +527,7 @@ class _ImageKbStudioScreenState extends State<ImageKbStudioScreen> {
     );
   }
 
-  Widget _buildEmptyHero(Palette c) {
+  Widget _buildEmptyHero(AppPalette c) {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: [
@@ -636,7 +636,7 @@ class _ImageKbStudioScreenState extends State<ImageKbStudioScreen> {
     );
   }
 
-  Widget _buildStickyPreview(Palette c, _QueuedImageItem cur, ProcessedImageResult? res) {
+  Widget _buildStickyPreview(AppPalette c, _QueuedImageItem cur, ProcessedImageResult? res) {
     final inKb = (cur.bytes.length / 1024.0).toStringAsFixed(1);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -806,7 +806,7 @@ class _ImageKbStudioScreenState extends State<ImageKbStudioScreen> {
     );
   }
 
-  Widget _buildSizeKbTab(Palette c, _QueuedImageItem cur) {
+  Widget _buildSizeKbTab(AppPalette c, _QueuedImageItem cur) {
     final opts = cur.opts;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1034,7 +1034,7 @@ class _ImageKbStudioScreenState extends State<ImageKbStudioScreen> {
     );
   }
 
-  Widget _buildCropEnhanceTab(Palette c, _QueuedImageItem cur) {
+  Widget _buildCropEnhanceTab(AppPalette c, _QueuedImageItem cur) {
     final opts = cur.opts;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1231,7 +1231,7 @@ class _ImageKbStudioScreenState extends State<ImageKbStudioScreen> {
   }
 
   Widget _sliderRow(
-    Palette c,
+    AppPalette c,
     String title,
     double value,
     double min,
@@ -1262,7 +1262,7 @@ class _ImageKbStudioScreenState extends State<ImageKbStudioScreen> {
     );
   }
 
-  Widget _buildExportTab(Palette c, _QueuedImageItem cur, ProcessedImageResult? res) {
+  Widget _buildExportTab(AppPalette c, _QueuedImageItem cur, ProcessedImageResult? res) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
