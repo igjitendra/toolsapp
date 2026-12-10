@@ -6,6 +6,9 @@ All notable changes to **ProCscTools** are documented in this file following [Ke
 
 ## [Unreleased]
 ### Changed
+- **CSC Dashboard Home Redesign (`HomeScreen` + `AppState.openErpSection`):**
+  - Updated `HomeScreen` (`home_screen.dart`) to show: Hero Scanner Card, Quick Actions (`Scan Doc`, `New Bill`, `Khata`, `All Tools`), Today's ERP Summary (`collected`, `billsCount`, `netCash`, `expense`, `serviceRevenue`), Pending Khata (Udhar) & Active Work Orders queue, user-pinned tool shortcuts (`Pinned Tools` only — full 42-tool catalog remains strictly inside `AllToolsScreen`), and Recent saved files.
+  - Added `AppState.openErpSection()` (`state.dart`) and `consumeRequestedErpTab()` (`erp_screen.dart`) for direct deep navigation from Home cards into ERP `Dashboard`, `Billing`, or `Khata & Kaam`.
 - **Clean Home Page + App-Wide Pull-to-Refresh & Reload Animations:**
   - Removed the tools grid, category chips, and pinned tools list from `HomeScreen` (`home_screen.dart`); Home now cleanly displays the Dark Red Hero Scanner Card, saved-file search, and `Recent` files list while all `42` tools & pinned shortcuts live in `AllToolsScreen` (`all_tools_screen.dart`).
   - Added `AppState.reloadWorkspace()` (`state.dart`) and reusable Dark Red refresh primitives in `kit.dart` (`AppRefreshIndicator`, spinning `HeaderReloadButton`, `AnimatedReloadBanner`), wired across `HomeScreen`, `ErpScreen`, `AllToolsScreen`, and `FilesScreen`.

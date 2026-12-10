@@ -59,6 +59,12 @@ class _ErpScreenState extends State<ErpScreen> {
     final now = DateTime.now();
     _reportStart = DateTime(now.year, now.month, 1);
     _reportEnd = DateTime(now.year, now.month, now.day);
+    final req = widget.appState.consumeRequestedErpTab();
+    if (req == 'billing') {
+      _tab = _ErpTab.billing;
+    } else if (req == 'khata') {
+      _tab = _ErpTab.khata;
+    }
   }
 
   @override

@@ -24,6 +24,7 @@ class AppState extends ChangeNotifier {
   bool scanSearchable = true;
   bool initialized = false;
   bool refreshing = false;
+  String? _requestedErpTab;
 
   Future<void> init() async {
     final supportDir = await getApplicationSupportDirectory();
@@ -59,6 +60,21 @@ class AppState extends ChangeNotifier {
     if (activeTab == tab) return;
     activeTab = tab;
     notifyListeners();
+  }
+
+  /// Switches to the ERP tab and pre-selects a section (`dashboard`, `billing`, `khata`).
+  void openErpSection(String sectionId) {
+    _requestedErpTab = sectionId;
+    if (activeTab != AppTab.erp) {
+      activeTab = AppTab.erp;
+    }
+    notifyListeners();
+  }
+
+  String? consumeRequestedErpTab() {
+    final req = _requestedErpTab;
+    _requestedErpTab = null;
+    return req;
   }
 
   void acceptTerms() {

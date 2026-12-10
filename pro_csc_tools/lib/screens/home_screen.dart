@@ -50,6 +50,19 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final c = PaletteScope.of(context);
     final files = widget.appState.storage.listAllFiles();
+    final erp = widget.appState.erp;
+    final daily = erp.dailySummary();
+    final now = DateTime.now();
+    final todayStart = DateTime(now.year, now.month, now.day).millisecondsSinceEpoch;
+    final todayEnd = DateTime(now.year, now.month, now.day, 23, 59, 59, 999).millisecondsSinceEpoch;
+    final todayReport = erp.periodReport(startMs: todayStart, endMs: todayEnd);
+    final dueCustomers = erp.customers.where((cu) => cu.balancePaise > 0).toList();
+    final openOrders = erp.workOrders.where((o) => !o.isTerminal).toList();
+    final pinned = widget.appState.pinnedIds
+        .map(toolById)
+        .whereType<ToolDef>()
+        .toList();
+
     final tokens = _searchCtrl.text
         .trim()
         .toLowerCase()
@@ -83,13 +96,13 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           Text(
-            'Scan documents fast & access your recent files offline.',
+            'CSC Desk · Today\'s summary, pinned tools & recent files.',
             style: AppType.small(c.sub),
           ),
           const SizedBox(height: 12),
           AnimatedReloadBanner(
             visible: widget.appState.refreshing,
-            label: 'Refreshing files & Drive sync…',
+            label: 'Refreshing ERP summary, files & Drive sync…',
           ),
           SearchBox(
             controller: _searchCtrl,
@@ -99,23 +112,55 @@ class _HomeScreenState extends State<HomeScreen> {
           if (!searching) ...[
             const SizedBox(height: 16),
             _buildHeroCard(c, files),
+            const SizedBox(height: 14),
+            _buildQuickActionsRow(c),
+            GroupLabel(
+              "Today's ERP Summary",
+              actionLabel: 'Open ERP',
+              onAction: () => widget.appState.openErpSection('dashboard'),
+            ),
+            _buildTodayErpSummaryCard(c, daily, todayReport),
+            GroupLabel(
+              'Pending Khata & Work Orders',
+              actionLabel: 'Manage',
+              onAction: () => widget.appState.openErpSection('khata'),
+            ),
+            _buildPendingKhataOrdersCard(c, daily, dueCustomers, openOrders),
+            GroupLabel(
+              pinned.isEmpty ? 'Pinned Tools' : 'Pinned Tools · ${pinned.length}',
+              actionLabel: 'All Tools',
+              onAction: () => widget.appState.setTab(AppTab.allTools),
+            ),
+            if (pinned.isEmpty)
+              GroupCard(
+                children: [
+                  ListRow(
+                    title: 'Pin your favorite tools here',
+                    subtitle: 'Tap the pin icon inside All Tools tab to add shortcuts',
+                    leading: Container(
+                      width: 36,
+                      height: 36,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: c.accentSoft,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: MdiIcon(Mdi.pinOutline, size: 18, color: c.accent),
+                    ),
+                    chevron: true,
+                    onTap: () => widget.appState.setTab(AppTab.allTools),
+                  ),
+                ],
+              )
+            else
+              _buildToolGrid(c, pinned),
             SmoothReveal(
               visible: files.isNotEmpty,
               child: Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: _buildRecentPanel(files.take(6).toList()),
+                padding: const EdgeInsets.only(top: 18),
+                child: _buildRecentPanel(files.take(4).toList()),
               ),
             ),
-            if (files.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 22),
-                child: EmptyState(
-                  graphic: const DocGlyph(DocKind.pdf),
-                  title: 'No recent documents yet',
-                  subtitle:
-                      'Tap Scan above to capture a document, or open All Tools to use all ${allTools.length} utilities.',
-                ),
-              ),
           ],
           if (searching && matchedFiles.isNotEmpty) ...[
             GroupLabel(
@@ -150,6 +195,192 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
         ],
       ),
+    );
+  }
+
+  Widget _buildQuickActionsRow(AppPalette c) {
+    Widget tile({
+      required int icon,
+      required String label,
+      required VoidCallback onTap,
+      bool primary = false,
+    }) {
+      return Expanded(
+        child: TapBounce(
+          scaleTo: 0.94,
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+            decoration: BoxDecoration(
+              color: primary ? c.accent : c.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: primary ? c.accent : c.lineStrong,
+                width: 0.8,
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                MdiIcon(icon, size: 21, color: primary ? Colors.white : c.accent),
+                const SizedBox(height: 6),
+                Text(
+                  label,
+                  style: AppType.label(primary ? Colors.white : c.ink).copyWith(fontSize: 11.5),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        tile(
+          icon: Mdi.cameraOutline,
+          label: 'Scan Doc',
+          primary: true,
+          onTap: widget.onOpenScanner,
+        ),
+        const SizedBox(width: 8),
+        tile(
+          icon: Mdi.receiptOutline,
+          label: 'New Bill',
+          onTap: () => widget.appState.openErpSection('billing'),
+        ),
+        const SizedBox(width: 8),
+        tile(
+          icon: Mdi.walletOutline,
+          label: 'Khata',
+          onTap: () => widget.appState.openErpSection('khata'),
+        ),
+        const SizedBox(width: 8),
+        tile(
+          icon: Mdi.viewGridOutline,
+          label: 'All Tools',
+          onTap: () => widget.appState.setTab(AppTab.allTools),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTodayErpSummaryCard(
+    AppPalette c,
+    ErpDailySummary daily,
+    ErpPeriodReport todayReport,
+  ) {
+    Widget metric(String label, String value, {Color? valColor}) {
+      return Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: AppType.caption(c.sub)),
+            const SizedBox(height: 3),
+            Text(
+              value,
+              style: AppType.bold(valColor ?? c.ink).copyWith(fontSize: 15),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      );
+    }
+
+    return TapBounce(
+      scaleTo: 0.98,
+      borderRadius: BorderRadius.circular(AppRadii.group),
+      onTap: () => widget.appState.openErpSection('dashboard'),
+      child: GroupCard(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                metric(
+                  'COLLECTED',
+                  formatInr(daily.collectedPaise, compactWhole: true),
+                  valColor: c.accent,
+                ),
+                metric('BILLS', '${todayReport.billsCount}'),
+                metric(
+                  'NET CASH',
+                  formatInr(daily.netCashPaise, compactWhole: true),
+                ),
+              ],
+            ),
+          ),
+          ListRow(
+            title: 'Expense: ${formatInr(daily.expensePaise, compactWhole: true)} · Revenue: ${formatInr(daily.serviceRevenuePaise, compactWhole: true)}',
+            subtitle: 'Tap to open full ERP Dashboard & Reports',
+            leading: MdiIcon(Mdi.currencyInr, size: 19, color: c.accent),
+            chevron: true,
+            onTap: () => widget.appState.openErpSection('dashboard'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPendingKhataOrdersCard(
+    AppPalette c,
+    ErpDailySummary daily,
+    List<ErpCustomer> dueCustomers,
+    List<ErpWorkOrder> openOrders,
+  ) {
+    return GroupCard(
+      children: [
+        ListRow(
+          title: 'Pending Khata (Udhar)',
+          subtitle: dueCustomers.isEmpty
+              ? 'All customer balances cleared'
+              : '${dueCustomers.length} customer(s) with balance due',
+          value: formatInr(daily.totalOutstandingUdharPaise, compactWhole: true),
+          titleColor: daily.totalOutstandingUdharPaise > 0 ? c.accent : c.ink,
+          leading: Container(
+            width: 36,
+            height: 36,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: c.accentSoft,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: MdiIcon(Mdi.walletOutline, size: 18, color: c.accent),
+          ),
+          chevron: true,
+          onTap: () => widget.appState.openErpSection('khata'),
+        ),
+        ListRow(
+          title: 'Pending Work Orders',
+          subtitle: openOrders.isEmpty
+              ? 'No active jobs in queue'
+              : '${daily.readyCount} ready for pickup · ${openOrders.length} active',
+          value: '${openOrders.length}',
+          leading: Container(
+            width: 36,
+            height: 36,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: c.sunken,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: MdiIcon(Mdi.clipboardListOutline, size: 18, color: c.accent),
+          ),
+          chevron: true,
+          onTap: () => widget.appState.openErpSection('khata'),
+        ),
+        for (final o in openOrders.take(2))
+          ListRow(
+            title: '${o.tokenNumber} · ${o.serviceName}',
+            subtitle: '${o.customerName} · ${o.status.name}',
+            value: o.duePaise > 0 ? 'Due ${formatInr(o.duePaise, compactWhole: true)}' : 'Paid',
+            onTap: () => widget.appState.openErpSection('khata'),
+          ),
+      ],
     );
   }
 

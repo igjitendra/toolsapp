@@ -8,7 +8,7 @@
 
 | Tab Enum | Display Label | Layout | Target Screen | Status |
 |---|---|---|---|---|
-| `AppTab.tools` | `Home` | Hero Scan card, Recent files, File search & Pull-to-Refresh (`No tools list on Home`; planned layout pending) | `HomeScreen` | **Live (`v3.1.0`)** |
+| `AppTab.tools` | `Home` | Hero Scan card, Quick Scan/Bill/Khata Actions, Today's ERP Summary, Pending Khata & Work Orders, Pinned Tools shortcuts, Recent files & Pull-to-Refresh (full catalog strictly in `Tools` tab) | `HomeScreen` | **Live (`v3.1.0`)** |
 | `AppTab.erp` | `ERP` | Pro CSC Shop ERP Hub: Overview Dashboard (`+ New Bill POS` / Quick Actions / Payment Split), Bills & Date-Range Reports, Work Order Tokens, Customer Khata, Pull-to-Refresh, Setup & JSON Backup | `ErpScreen` | **Live (`v3.1.0`)** |
 | `AppTab.allTools` | `Tools` (`All Tools` on desktop) | Live search, Category filter chips, Pinned section + Pin/Input filters, Pull-to-Refresh & Grid/List toggle | `AllToolsScreen` | **Live (`v3.1.0`)** |
 | `AppTab.files` | `Files` | Folders, Saved PDFs/scans/receipts, Google Drive synced browser, Multi-select & export | `FilesScreen` | **Live (`v3.0.0`)** |
