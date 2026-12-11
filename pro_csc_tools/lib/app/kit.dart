@@ -694,6 +694,8 @@ class ToolArtTile extends StatelessWidget {
       'whatsappDirect' => Mdi.whatsapp,
       'passwordGen' => Mdi.shieldCheckOutline,
       'typingTest' => Mdi.formatText,
+      'farmerIdCard' => Mdi.accountSwitchOutline,
+      'colorPicker' => Mdi.eyedropper,
       'workflow' => Mdi.tuneVariant,
       _ => Mdi.filePdfBox,
     };

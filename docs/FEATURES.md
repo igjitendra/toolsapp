@@ -19,14 +19,14 @@
 | 6 | **Automate & Batch Chains** | 1 | 5 | 6 |
 | 7 | **CSC Customer & Work Desk** | 0 | 10 | 10 |
 | 8 | **CSC Billing, Khata & Cashbook** | 0 | 10 | 10 |
-| 9 | **Govt Form & Portal Helpers** | 3 | 5 | 8 |
+| 9 | **Govt Form & Portal Helpers** | 4 | 4 | 8 |
 | 10 | **Calculators & Indian Converters** | 1 | 9 | 10 |
-| 11 | **Templates, Makers & Shop Utilities** | 6 | 0 | 6 |
-| — | **TOTAL** | **48** | **62** | **110** |
+| 11 | **Templates, Makers & Shop Utilities** | 7 | 0 | 7 |
+| — | **TOTAL** | **50** | **61** | **111** |
 
 ---
 
-## Category 0–7: Current Live 48 Tools (`v3.1+` Verified)
+## Category 0–7: Current Live 50 Tools (`v3.1+` Verified)
 
 *(Exact `id` and `section` match `pro_csc_tools/packages/pro_csc_core/lib/src/backend.dart`.)*
 
@@ -80,6 +80,8 @@
 | 7 | `whatsappDirect` | WhatsApp Direct & Bulk | `images` | Pure-Dart `quick_utility_ops.dart` (No-save `+91` direct link, CSC customer templates, Bold/Italic/Strike formatter, Branded QR PNG & Bulk broadcast list) | **Live (`v3.1.0`)** |
 | 7 | `passwordGen` | Password & PIN Gen | `images` | Pure-Dart `quick_utility_ops.dart` (`Random.secure()` passwords, pronounceable mode, 4/6-digit PINs, entropy bits & 5-item batch list) | **Live (`v3.1.0`)** |
 | 7 | `typingTest` | CPCT / SSC Typing Test | `images` | Pure-Dart `quick_utility_ops.dart` (`30s/60s/120s` live timer, offline CSC/India passages, Gross/Net WPM, accuracy % & best-score tracker) | **Live (`v3.1.0`)** |
+| 7 | `farmerIdCard` | Farmer / Kisan ID Maker | `images` | Pure-Dart `farmer_color_ops.dart` (AgriStack Kisan Identity CR-80 Front+Back PDF with masked Aadhaar, Farmer QR, photo & Land/Survey holdings table + 1011×638 PNG) | **Live (`v3.1.0`)** |
+| 7 | `colorPicker` | Color Picker & Palette | `images` | Pure-Dart `farmer_color_ops.dart` (HEX/RGB/HSL/HSV live converter, WCAG contrast checker, image pixel eyedropper & 6-color quantized palette extractor) | **Live (`v3.1.0`)** |
 
 ---
 

@@ -12,6 +12,7 @@ import 'screens/all_tools_screen.dart';
 import 'screens/calculators_screen.dart';
 import 'screens/consent_screen.dart';
 import 'screens/erp_screen.dart';
+import 'screens/farmer_color_studio_screen.dart';
 import 'screens/files_screen.dart';
 import 'screens/forms_docs_screen.dart';
 import 'screens/home_screen.dart';
@@ -350,6 +351,21 @@ class _MainShell extends StatelessWidget {
           QuickUtilitiesScreen(
             appState: appState,
             initialMode: mode,
+            onOpenFiles: () => appState.setTab(AppTab.files),
+          ),
+        ),
+      );
+      return;
+    }
+    if (id == 'farmerIdCard' || id == 'colorPicker') {
+      Navigator.of(context).push(
+        _smoothSlideRoute(
+          FarmerColorStudioScreen(
+            appState: appState,
+            initialMode: id == 'colorPicker'
+                ? FarmerColorMode.colorPicker
+                : FarmerColorMode.farmerCard,
+            onOpenViewer: (p, n) => _openViewer(context, p, n),
             onOpenFiles: () => appState.setTab(AppTab.files),
           ),
         ),

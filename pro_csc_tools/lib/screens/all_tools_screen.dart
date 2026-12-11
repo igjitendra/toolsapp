@@ -73,6 +73,8 @@ class _AllToolsScreenState extends State<AllToolsScreen> {
     'whatsappDirect',
     'passwordGen',
     'typingTest',
+    'farmerIdCard',
+    'colorPicker',
     'workflow',
   };
 

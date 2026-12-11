@@ -6,6 +6,10 @@ All notable changes to **ProCscTools** are documented in this file following [Ke
 
 ## [Unreleased]
 ### Added
+- **Farmer / Kisan ID Card Maker & Color Picker (`farmerIdCard`, `colorPicker` — 49th–50th Live Tools from `procsc-astro`):**
+  - Added pure-Dart engine in `pro_csc_tools/packages/pro_csc_core/lib/src/farmer_color_ops.dart` (`buildFarmerQrPayload`, `renderFarmerIdFrontPng`, `buildFarmerIdPdfBytes`, `rgbToHex`, `parseHexColor`, `rgbToHsl`, `rgbToHsv`, `wcagContrastRatio`, `sampleImagePixelAt`, `extractDominantImagePalette`).
+  - Registered `farmerIdCard` and `colorPicker` in `backend.dart` (Section `7` `CSC Utilities`, rounding up to **50 live tools**) and verified unit tests in `pro_csc_core_test.dart`.
+  - Built native Dark Red 2-mode `FarmerColorStudioScreen` (`farmer_color_studio_screen.dart`) with CR-80 Front & Back PDF export, dynamic Land Holdings rows, live HEX/RGB/HSL/HSV converter, WCAG contrast checker, image pixel sampler, and 6-color palette extraction.
 - **Quick Utility Studio (`whatsappDirect`, `passwordGen`, `typingTest` — 46th–48th Live Tools from `procsc-astro`):**
   - Added pure-Dart utilities in `pro_csc_tools/packages/pro_csc_core/lib/src/quick_utility_ops.dart` (`normalizeWhatsappPhone`, `buildWhatsappUrl`, `buildWhatsappBroadcastLinks`, `buildWhatsappQrCardPng`, `generatePassword`, `generatePasswordBatch`, `evaluatePasswordStrength`, `evaluateTypingSession`).
   - Registered `whatsappDirect`, `passwordGen`, and `typingTest` in `backend.dart` (Section `7` `CSC Utilities`, total `48` live tools) and verified unit tests in `pro_csc_core_test.dart`.

@@ -185,6 +185,8 @@ const Set<String> _excludedWorkflowIds = {
   'whatsappDirect',
   'passwordGen',
   'typingTest',
+  'farmerIdCard',
+  'colorPicker',
 };
 
 List<ToolDef> workflowStepTools() =>
@@ -1260,5 +1262,27 @@ final List<ToolDef> allTools = [
     doing: 'Testing speed',
     input: ToolInputKind.images,
     run: (_, __, ___) async => failUser('Open CPCT / SSC Typing Test from Tools.'),
+  ),
+  ToolDef(
+    id: 'farmerIdCard',
+    section: 7,
+    title: 'Farmer / Kisan ID Maker',
+    desc:
+        'Design AgriStack & Kisan Identity cards with Farmer Photo, Land/Survey table, masked Aadhaar, QR PNG & CR-80 PDF.',
+    cta: 'Build Farmer Card',
+    doing: 'Generating Card',
+    input: ToolInputKind.images,
+    run: (_, __, ___) async => failUser('Open Farmer / Kisan ID Maker from Tools.'),
+  ),
+  ToolDef(
+    id: 'colorPicker',
+    section: 7,
+    title: 'Color Picker & Palette',
+    desc:
+        'Sample exact HEX, RGB, HSL & HSV from photos or sliders, check WCAG contrast vs white/black & extract image palettes.',
+    cta: 'Open Color Picker',
+    doing: 'Extracting palette',
+    input: ToolInputKind.images,
+    run: (_, __, ___) async => failUser('Open Color Picker & Palette from Tools.'),
   ),
 ];

@@ -391,9 +391,9 @@ void main() {
     expect(crop![2], lessThan(0.95));
   });
 
-  test('tool catalog has 48 tools and workflow chains steps', () async {
-    expect(allTools.length, 48);
-    expect(allTools.map((t) => t.id).toSet().length, 48);
+  test('tool catalog has 50 tools and workflow chains steps', () async {
+    expect(allTools.length, 50);
+    expect(allTools.map((t) => t.id).toSet().length, 50);
     expect(toolById('passportPhoto')?.section, 0);
     expect(toolById('cscIdCardMaker')?.section, 0);
     expect(toolById('photoSignJoiner')?.section, 0);
@@ -410,6 +410,8 @@ void main() {
     expect(toolById('whatsappDirect')?.section, 7);
     expect(toolById('passwordGen')?.section, 7);
     expect(toolById('typingTest')?.section, 7);
+    expect(toolById('farmerIdCard')?.section, 7);
+    expect(toolById('colorPicker')?.section, 7);
     expect(toolById('qrGeneratorStudio')?.section, 5);
 
     final stepsCatalog = workflowStepTools();
@@ -1564,6 +1566,38 @@ void main() {
     expect(metrics.wrongChars, 0);
     expect(metrics.accuracyPct, closeTo(100.0, 0.01));
     expect(metrics.netWpm, greaterThan(0));
+  });
+
+  test('Farmer / Kisan ID Maker PNG/PDF & Color Picker WCAG + palette extraction work offline', () async {
+    expect(toolById('farmerIdCard'), isNotNull);
+    expect(toolById('colorPicker'), isNotNull);
+
+    final samplePhoto = _samplePng(w: 160, h: 160);
+    final farmerData = FarmerIdData(
+      farmerName: 'Ramcharan Patel',
+      dob: '12-06-1978',
+      gender: 'Male',
+      aadhaarNo: '4321 8765 9988',
+      farmerId: 'UP-FRM-2026-991',
+      mobile: '9876543210',
+      address: 'Village Rampur, Mohanlalganj, Lucknow',
+      photoBytes: samplePhoto,
+    );
+    expect(buildFarmerQrPayload(farmerData), contains('UP-FRM-2026-991'));
+    final fPng = renderFarmerIdFrontPng(farmerData);
+    final dec = img.decodePng(fPng);
+    expect(dec, isNotNull);
+    expect(dec!.width, 1011);
+    final fPdf = await buildFarmerIdPdfBytes(farmerData);
+    expect(utf8.decode(fPdf.sublist(0, 5), allowMalformed: true), '%PDF-');
+
+    // Color picker conversions, WCAG & image palette
+    const crimson = RgbColor(185, 28, 28);
+    expect(crimson.hex, '#B91C1C');
+    expect(parseHexColor('#B91C1C')?.r, 185);
+    expect(wcagContrastRatio(crimson, const RgbColor(255, 255, 255)), greaterThan(5.0));
+    final palette = extractDominantImagePalette(samplePhoto, maxColors: 4);
+    expect(palette, isNotEmpty);
   });
 
   test('QR Studio payload builders, PNG, SVG, and Poster PDF exports work offline', () async {

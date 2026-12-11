@@ -22,7 +22,8 @@
 
 | Module | Live (`v3.0.0`) | Next Target (`v3.1+`) | Notes |
 |---|---|---|---|
-| **48-Tool PDF / Image / QR / ID / CV / PVC / Utility Core** | **Complete** | Add remaining 62 CSC tools (`FEATURES.md`) | Verified via `pro_csc_core_test.dart`; adds `whatsappDirect`, `passwordGen`, and `typingTest` (`quick_utility_ops.dart`) onto verified 45-tool core |
+| **50-Tool PDF / Image / QR / ID / CV / PVC / Utility Core** | **Complete** | Add remaining Pro PDF pack (`FEATURES.md`) | Verified via `pro_csc_core_test.dart`; adds `farmerIdCard` and `colorPicker` (`farmer_color_ops.dart`) onto verified 48-tool core |
+| **Farmer ID & Color Picker (`FarmerColorStudioScreen`)** | **Complete** | — | Live 2-mode `FarmerColorStudioScreen` (`Farmer / Kisan ID Card` CR-80 Front+Back PDF & PNG, `Color Picker` HEX/RGB/HSL/HSV + WCAG contrast + Image Eyedropper & 6-color Palette) |
 | **Quick Utility Studio (`QuickUtilitiesScreen`)** | **Complete** | — | Live 3-mode `QuickUtilitiesScreen` (`WhatsApp Direct/Bulk/QR`, `Password & 4/6-digit PIN Generator`, `CPCT/SSC Typing Speed Test`) |
 | **CSC Forms, Affidavit & Payslip Studio (`FormsDocsScreen`)** | **Complete** | — | Live 3-mode `FormsDocsScreen` (`Self Declaration PDF` with Aadhaar mask + signature, `CSC Affidavit Generator` with ₹10–₹100 stamp paper margin, `Salary Slip Maker` in integer paise + Indian words) |
 | **Stickers, Cover Letter & Farmer Portals (`UtilityMakersScreen`)** | **Complete** | — | Live 3-mode `UtilityMakersScreen` (`Notebook Name Stickers` PNG + A4 10-up PDF, `Job Cover Letter` 4-style ATS composer + A4 PDF, `AgriStack / mKisan` searchable 9-portal directory) |

@@ -49,6 +49,7 @@
 | `/utilities/makers` | `UtilityMakersScreen` (`utility_makers_screen.dart`) | `appState`, `initialMode`, `onOpenViewer`, `onOpenFiles`, `onOpenTool` | Fullscreen push (`_smoothSlideRoute`) | **Live (`v3.1.0`)** |
 | `/utilities/forms` | `FormsDocsScreen` (`forms_docs_screen.dart`) | `appState`, `initialMode`, `onOpenViewer`, `onOpenFiles` | Fullscreen push (`_smoothSlideRoute`) | **Live (`v3.1.0`)** |
 | `/utilities/quick` | `QuickUtilitiesScreen` (`quick_utilities_screen.dart`) | `appState`, `initialMode`, `onOpenFiles` | Fullscreen push (`_smoothSlideRoute`) | **Live (`v3.1.0`)** |
+| `/utilities/farmer-color` | `FarmerColorStudioScreen` (`farmer_color_studio_screen.dart`) | `appState`, `initialMode`, `onOpenViewer`, `onOpenFiles` | Fullscreen push (`_smoothSlideRoute`) | **Live (`v3.1.0`)** |
 | `/security/pin-lock` | `PinLockScreen` | `mode` (`unlock/setup/change`) | Fullscreen modal gate | **Planned (`v3.2.0`)** |
 
 ---
