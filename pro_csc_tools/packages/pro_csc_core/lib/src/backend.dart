@@ -179,6 +179,9 @@ const Set<String> _excludedWorkflowIds = {
   'notebookSticker',
   'coverLetter',
   'farmerDirectory',
+  'selfDeclaration',
+  'cscAffidavit',
+  'salarySlip',
 };
 
 List<ToolDef> workflowStepTools() =>
@@ -1188,5 +1191,38 @@ final List<ToolDef> allTools = [
     doing: 'Loading directory',
     input: ToolInputKind.images,
     run: (_, __, ___) async => failUser('Open AgriStack & Farmer Portals from Tools.'),
+  ),
+  ToolDef(
+    id: 'selfDeclaration',
+    section: 7,
+    title: 'Self Declaration PDF',
+    desc:
+        'Create Income, Residence, Age/DOB, Missing Doc or Name Variation Swaghoshna Patra with Aadhaar masking & PDF.',
+    cta: 'Make Declaration',
+    doing: 'Generating PDF',
+    input: ToolInputKind.images,
+    run: (_, __, ___) async => failUser('Open Self Declaration PDF from Tools.'),
+  ),
+  ToolDef(
+    id: 'cscAffidavit',
+    section: 7,
+    title: 'CSC Affidavit Generator',
+    desc:
+        'Name change, Address, DOB, Education or Passport correction affidavits sized for ₹10/₹20/₹50/₹100 stamp paper.',
+    cta: 'Make Affidavit',
+    doing: 'Generating PDF',
+    input: ToolInputKind.images,
+    run: (_, __, ___) async => failUser('Open CSC Affidavit Generator from Tools.'),
+  ),
+  ToolDef(
+    id: 'salarySlip',
+    section: 7,
+    title: 'Salary Slip Maker',
+    desc:
+        'Generate itemized monthly Payslips with Earnings, PF/TDS/PTax deductions, Net Salary in Indian words & A4 PDF.',
+    cta: 'Build Payslip',
+    doing: 'Generating PDF',
+    input: ToolInputKind.images,
+    run: (_, __, ___) async => failUser('Open Salary Slip Maker from Tools.'),
   ),
 ];

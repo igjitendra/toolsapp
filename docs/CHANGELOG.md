@@ -5,6 +5,11 @@ All notable changes to **ProCscTools** are documented in this file following [Ke
 ---
 
 ## [Unreleased]
+### Added
+- **CSC Self Declaration, Affidavit & Salary Slip Studio (`selfDeclaration`, `cscAffidavit`, `salarySlip` — 43rd–45th Live Tools from `procsc-astro`, excluding marriage biodata):**
+  - Added pure-Dart PDF engines in `pro_csc_tools/packages/pro_csc_core/lib/src/forms_docs_ops.dart` (`composeSelfDeclarationText`, `buildSelfDeclarationPdfBytes`, `composeAffidavitContent`, `buildAffidavitPdfBytes`, `paiseToIndianWords`, `summarizeSalarySlip`, `buildSalarySlipPdfBytes`) with strict integer-paise salary calculations and WinAnsi-safe PDF rendering.
+  - Registered `selfDeclaration`, `cscAffidavit`, and `salarySlip` in `backend.dart` (Section `7` `CSC Utilities`, total `45` live tools) and verified offline tests in `pro_csc_core_test.dart`.
+  - Built native Dark Red 3-mode `FormsDocsScreen` (`forms_docs_screen.dart`) with top-level isolate PDF launchers.
 ### Changed
 - **CSC Dashboard Home Redesign (`HomeScreen` + `AppState.openErpSection`):**
   - Updated `HomeScreen` (`home_screen.dart`) to show: Hero Scanner Card, Quick Actions (`Scan Doc`, `New Bill`, `Khata`, `All Tools`), Today's ERP Summary (`collected`, `billsCount`, `netCash`, `expense`, `serviceRevenue`), Pending Khata (Udhar) & Active Work Orders queue, user-pinned tool shortcuts (`Pinned Tools` only — full 42-tool catalog remains strictly inside `AllToolsScreen`), and Recent saved files.

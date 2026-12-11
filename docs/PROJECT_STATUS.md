@@ -22,7 +22,8 @@
 
 | Module | Live (`v3.0.0`) | Next Target (`v3.1+`) | Notes |
 |---|---|---|---|
-| **42-Tool PDF / Image / QR / ID / CV / PVC / Utility Core** | **Complete** | Add remaining 68 CSC tools (`FEATURES.md`) | Verified via `pro_csc_core_test.dart`; adds `notebookSticker`, `coverLetter`, and `farmerDirectory` (`utility_makers_ops.dart`) onto verified 39-tool core |
+| **45-Tool PDF / Image / QR / ID / CV / PVC / Utility Core** | **Complete** | Add remaining 65 CSC tools (`FEATURES.md`) | Verified via `pro_csc_core_test.dart`; adds `selfDeclaration`, `cscAffidavit`, and `salarySlip` (`forms_docs_ops.dart`) onto verified 42-tool core |
+| **CSC Forms, Affidavit & Payslip Studio (`FormsDocsScreen`)** | **Complete** | — | Live 3-mode `FormsDocsScreen` (`Self Declaration PDF` with Aadhaar mask + signature, `CSC Affidavit Generator` with ₹10–₹100 stamp paper margin, `Salary Slip Maker` in integer paise + Indian words) |
 | **Stickers, Cover Letter & Farmer Portals (`UtilityMakersScreen`)** | **Complete** | — | Live 3-mode `UtilityMakersScreen` (`Notebook Name Stickers` PNG + A4 10-up PDF, `Job Cover Letter` 4-style ATS composer + A4 PDF, `AgriStack / mKisan` searchable 9-portal directory) |
 | **CSC Calculators Suite (`cscCalculators`)** | **Complete** | — | Live `CalculatorsScreen` (Exam Age Cutoff + Min/Max eligibility, GST Exclusive/Inclusive CGST+SGST/IGST in integer paise, Loan EMI + Principal/Interest bar + Amortization table, CGPA↔% + Subject builder, Marks %, Date Diff + Mon-Fri/Mon-Sat workdays) |
 | **PAN & Image KB Studio (`imageKbStudio`)** | **Complete** | — | Live `ImageKbStudioScreen` (NSDL/UTI PAN, SSC/IBPS/UPSC presets, `px`/`cm`/`mm`/`inch` @ 96/200/300 DPI + JFIF patch, binary target KB compression, crop/rotate/flip, signature paper cleanup, tone/sharpen, Name+DOP strip, JPG/PNG/PDF + batch) |

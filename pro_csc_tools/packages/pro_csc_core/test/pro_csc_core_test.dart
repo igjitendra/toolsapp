@@ -391,9 +391,9 @@ void main() {
     expect(crop![2], lessThan(0.95));
   });
 
-  test('tool catalog has 42 tools and workflow chains steps', () async {
-    expect(allTools.length, 42);
-    expect(allTools.map((t) => t.id).toSet().length, 42);
+  test('tool catalog has 45 tools and workflow chains steps', () async {
+    expect(allTools.length, 45);
+    expect(allTools.map((t) => t.id).toSet().length, 45);
     expect(toolById('passportPhoto')?.section, 0);
     expect(toolById('cscIdCardMaker')?.section, 0);
     expect(toolById('photoSignJoiner')?.section, 0);
@@ -404,6 +404,9 @@ void main() {
     expect(toolById('notebookSticker')?.section, 7);
     expect(toolById('coverLetter')?.section, 7);
     expect(toolById('farmerDirectory')?.section, 7);
+    expect(toolById('selfDeclaration')?.section, 7);
+    expect(toolById('cscAffidavit')?.section, 7);
+    expect(toolById('salarySlip')?.section, 7);
     expect(toolById('qrGeneratorStudio')?.section, 5);
 
     final stepsCatalog = workflowStepTools();
@@ -1459,6 +1462,70 @@ void main() {
     expect(farmerRegistryPortals.length, 9);
     expect(filterFarmerPortals('uttar pradesh').length, 1);
     expect(filterFarmerPortals('agristack').length, greaterThanOrEqualTo(7));
+  });
+
+  test('Self Declaration, CSC Affidavit & Integer-Paise Salary Slip PDFs work offline', () async {
+    expect(toolById('selfDeclaration'), isNotNull);
+    expect(toolById('cscAffidavit'), isNotNull);
+    expect(toolById('salarySlip'), isNotNull);
+
+    // 1. Self Declaration + Aadhaar mask
+    const decl = SelfDeclarationData(
+      applicantName: 'Suresh Verma',
+      guardianName: 'Mahesh Verma',
+      address: 'Gomti Nagar, Lucknow, UP',
+      aadhaarOrId: '1234 5678 9012',
+      place: 'Lucknow',
+      dateLabel: '11-12-2026',
+      purpose: SelfDeclarationPurpose.income,
+      customDetails: 'Rs. 96,000 per annum',
+    );
+    final declText = composeSelfDeclarationText(decl);
+    expect(declText, contains('XXXX-XXXX-9012'));
+    final declPdf = await buildSelfDeclarationPdfBytes(decl);
+    expect(utf8.decode(declPdf.sublist(0, 5), allowMalformed: true), '%PDF-');
+
+    // 2. Affidavit format PDF with stamp header margin
+    const aff = AffidavitData(
+      type: AffidavitType.nameChange,
+      stampMode: StampPaperMode.stamp50,
+      leaveBlankTopForPhysicalStamp: false,
+      deponentName: 'Suresh Verma',
+      guardianName: 'Mahesh Verma',
+      address: 'Lucknow, UP',
+      oldOrIncorrect: 'Suresh Varma',
+      newOrCorrect: 'Suresh Verma',
+      place: 'Lucknow',
+      dateLabel: '11-12-2026',
+    );
+    final affPdf = await buildAffidavitPdfBytes(aff);
+    expect(utf8.decode(affPdf.sublist(0, 5), allowMalformed: true), '%PDF-');
+
+    // 3. Salary Slip integer paise + Indian words
+    expect(paiseToIndianWords(12500050), 'One Lakh Twenty Five Thousand Rupees and Fifty Paise Only');
+    const slip = SalarySlipData(
+      companyName: 'ProCsc Services Pvt Ltd',
+      companyAddress: 'Lucknow, UP',
+      employeeName: 'Amit Tiwari',
+      employeeId: 'CSC-104',
+      designation: 'VLE Executive',
+      department: 'Operations',
+      payPeriod: 'November 2026',
+      dateOfJoining: '01-04-2024',
+      basicPaise: 2500000,
+      hraPaise: 1000000,
+      conveyancePaise: 160000,
+      medicalPaise: 125000,
+      pfPaise: 180000,
+      profTaxPaise: 20000,
+    );
+    final summary = summarizeSalarySlip(slip);
+    expect(summary.grossEarningsPaise, 3785000);
+    expect(summary.totalDeductionsPaise, 200000);
+    expect(summary.netPayablePaise, 3585000);
+    expect(summary.netPayableWords, contains('Thirty Five Thousand Eight Hundred Fifty Rupees'));
+    final slipPdf = await buildSalarySlipPdfBytes(slip);
+    expect(utf8.decode(slipPdf.sublist(0, 5), allowMalformed: true), '%PDF-');
   });
 
   test('QR Studio payload builders, PNG, SVG, and Poster PDF exports work offline', () async {

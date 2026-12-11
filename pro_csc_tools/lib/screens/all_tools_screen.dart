@@ -67,6 +67,9 @@ class _AllToolsScreenState extends State<AllToolsScreen> {
     'notebookSticker',
     'coverLetter',
     'farmerDirectory',
+    'selfDeclaration',
+    'cscAffidavit',
+    'salarySlip',
     'workflow',
   };
 

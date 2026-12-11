@@ -13,6 +13,7 @@ import 'screens/calculators_screen.dart';
 import 'screens/consent_screen.dart';
 import 'screens/erp_screen.dart';
 import 'screens/files_screen.dart';
+import 'screens/forms_docs_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/id_card_studio_screen.dart';
 import 'screens/image_kb_studio_screen.dart';
@@ -314,6 +315,24 @@ class _MainShell extends StatelessWidget {
               Navigator.of(context).pop();
               _openTool(context, tid);
             },
+          ),
+        ),
+      );
+      return;
+    }
+    if (id == 'selfDeclaration' || id == 'cscAffidavit' || id == 'salarySlip') {
+      final mode = switch (id) {
+        'cscAffidavit' => FormsDocMode.affidavit,
+        'salarySlip' => FormsDocMode.salarySlip,
+        _ => FormsDocMode.declaration,
+      };
+      Navigator.of(context).push(
+        _smoothSlideRoute(
+          FormsDocsScreen(
+            appState: appState,
+            initialMode: mode,
+            onOpenViewer: (p, n) => _openViewer(context, p, n),
+            onOpenFiles: () => appState.setTab(AppTab.files),
           ),
         ),
       );

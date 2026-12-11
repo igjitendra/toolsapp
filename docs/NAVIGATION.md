@@ -47,6 +47,7 @@
 | `/studio/pvc-card` | `PvcIdCardScreen` | `cardPreset` (`aadhaar/pan/voter/abha`) | Fullscreen studio push | **Planned (`v3.3.0`)** |
 | `/utilities/calculators` | `CalculatorsScreen` (`calculators_screen.dart`) | `appState` | Fullscreen push (`_smoothSlideRoute`) | **Live (`v3.1.0`)** |
 | `/utilities/makers` | `UtilityMakersScreen` (`utility_makers_screen.dart`) | `appState`, `initialMode`, `onOpenViewer`, `onOpenFiles`, `onOpenTool` | Fullscreen push (`_smoothSlideRoute`) | **Live (`v3.1.0`)** |
+| `/utilities/forms` | `FormsDocsScreen` (`forms_docs_screen.dart`) | `appState`, `initialMode`, `onOpenViewer`, `onOpenFiles` | Fullscreen push (`_smoothSlideRoute`) | **Live (`v3.1.0`)** |
 | `/security/pin-lock` | `PinLockScreen` | `mode` (`unlock/setup/change`) | Fullscreen modal gate | **Planned (`v3.2.0`)** |
 
 ---

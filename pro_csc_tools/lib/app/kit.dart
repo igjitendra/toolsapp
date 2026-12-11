@@ -688,6 +688,9 @@ class ToolArtTile extends StatelessWidget {
       'notebookSticker' => Mdi.tagOutline,
       'coverLetter' => Mdi.fileDocumentEditOutline,
       'farmerDirectory' => Mdi.web,
+      'selfDeclaration' => Mdi.fileDocumentOutline,
+      'cscAffidavit' => Mdi.shieldCheckOutline,
+      'salarySlip' => Mdi.currencyInr,
       'workflow' => Mdi.tuneVariant,
       _ => Mdi.filePdfBox,
     };
