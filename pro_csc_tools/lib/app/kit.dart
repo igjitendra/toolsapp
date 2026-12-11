@@ -656,8 +656,10 @@ class ToolArtTile extends StatelessWidget {
       'cscIdCardMaker' => Mdi.accountSwitchOutline,
       'merge' => Mdi.plusBoxMultipleOutline,
       'alternate' => Mdi.swapHorizontal,
-      'split' || 'splitText' || 'splitBookmarks' || 'splitHalf' || 'splitSize' =>
+      'split' || 'splitText' || 'splitBookmarks' || 'splitHalf' || 'splitSize' || 'extractPages' =>
         Mdi.fileDocumentOutline,
+      'deletePages' => Mdi.deleteSweepOutline,
+      'reversePdf' => Mdi.swapHorizontal,
       'zip' => Mdi.folderZipOutline,
       'organize' => Mdi.viewGridOutline,
       'rotate' => Mdi.rotateRight,
@@ -665,7 +667,9 @@ class ToolArtTile extends StatelessWidget {
       'nup' => Mdi.viewGridOutline,
       'crop' => Mdi.crop,
       'removeBlankPages' => Mdi.deleteSweepOutline,
+      'grayscalePdf' => Mdi.imageFilterBlackWhite,
       'fillSign' => Mdi.drawPen,
+      'rubberStamp' => Mdi.drawPen,
       'watermark' => Mdi.formatText,
       'pageNumbers' => Mdi.fileDocumentEditOutline,
       'redact' => Mdi.eraser,

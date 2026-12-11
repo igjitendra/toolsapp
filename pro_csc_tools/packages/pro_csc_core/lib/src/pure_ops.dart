@@ -833,3 +833,77 @@ Map<String, String> readBasicPdfInfo(Uint8List bytes) {
 }
 
 String md5Hex(Uint8List bytes) => md5.convert(bytes).toString();
+
+/// Converts rendered PDF page JPEGs into a crisp grayscale or high-contrast B&W
+/// toner-saver PDF matching each page's aspect ratio.
+Future<Uint8List> buildGrayscalePdfFromJpegs(
+  List<Uint8List> pageJpegs, {
+  bool highContrast = true,
+  int quality = 86,
+}) async {
+  if (pageJpegs.isEmpty) failUser('This PDF has no pages to convert.');
+  final items = <ImagePdfItem>[];
+  for (var i = 0; i < pageJpegs.length; i++) {
+    final decoded = img.decodeImage(pageJpegs[i]);
+    if (decoded == null || decoded.width <= 0 || decoded.height <= 0) {
+      failUser('Could not render PDF page ${i + 1} to grayscale.');
+    }
+    var gray = img.grayscale(decoded);
+    if (highContrast) {
+      gray = img.normalize(gray, min: 0, max: 255);
+      gray = img.adjustColor(gray, contrast: 1.32, brightness: 1.06);
+    }
+    items.add(
+      ImagePdfItem(
+        name: 'gray_${i + 1}.jpg',
+        bytes: Uint8List.fromList(img.encodeJpg(gray, quality: quality.clamp(40, 96).toInt())),
+      ),
+    );
+  }
+  return buildImagesPdfFromItems(
+    items,
+    pageSize: 'fit',
+    margin: ImagePdfMargin.none,
+    quality: quality.clamp(40, 96).toInt(),
+  );
+}
+
+/// Renders a crisp official double-bordered CSC Rubber Stamp PNG with optional
+/// center ID / date subnote for overlay via `PdfBackend.fillAndSign`.
+Uint8List buildRubberStampPng(
+  String stampText, {
+  String subnote = '',
+  int colorRgb = 0xB91C1C,
+}) {
+  final mainTxt = winAnsi(stampText.trim().isEmpty ? 'VERIFIED BY CSC' : stampText.trim().toUpperCase());
+  final subTxt = winAnsi(subnote.trim());
+
+  const w = 480;
+  const h = 152;
+  final ink = img.ColorRgb8((colorRgb >> 16) & 0xFF, (colorRgb >> 8) & 0xFF, colorRgb & 0xFF);
+  final canvas = img.Image(width: w, height: h, numChannels: 4);
+  // Subtle light-tinted translucent badge background so underlying text remains neat
+  img.fill(canvas, color: img.ColorRgba8(255, 255, 255, 230));
+
+  img.drawRect(canvas, x1: 6, y1: 6, x2: w - 7, y2: h - 7, color: ink, thickness: 5);
+  img.drawRect(canvas, x1: 14, y1: 14, x2: w - 15, y2: h - 15, color: ink, thickness: 2);
+
+  final fontMain = mainTxt.length <= 13 ? img.arial48 : img.arial24;
+  var tw = 0;
+  for (final ch in mainTxt.codeUnits) {
+    tw += fontMain.characters[ch]?.xAdvance ?? (fontMain.size ~/ 2);
+  }
+  final tx = math.max<int>(20, (w - tw) ~/ 2);
+  final ty = subTxt.isEmpty ? (mainTxt.length <= 13 ? 48 : 62) : (mainTxt.length <= 13 ? 30 : 42);
+  img.drawString(canvas, mainTxt, font: fontMain, x: tx, y: ty, color: ink);
+
+  if (subTxt.isNotEmpty) {
+    var sw = 0;
+    for (final ch in subTxt.codeUnits) {
+      sw += img.arial24.characters[ch]?.xAdvance ?? 12;
+    }
+    final sx = math.max<int>(20, (w - sw) ~/ 2);
+    img.drawString(canvas, subTxt, font: img.arial24, x: sx, y: h - 48, color: ink);
+  }
+  return Uint8List.fromList(img.encodePng(canvas));
+}

@@ -391,9 +391,14 @@ void main() {
     expect(crop![2], lessThan(0.95));
   });
 
-  test('tool catalog has 50 tools and workflow chains steps', () async {
-    expect(allTools.length, 50);
-    expect(allTools.map((t) => t.id).toSet().length, 50);
+  test('tool catalog has 55 tools and workflow chains steps', () async {
+    expect(allTools.length, 55);
+    expect(allTools.map((t) => t.id).toSet().length, 55);
+    expect(toolById('extractPages')?.section, 1);
+    expect(toolById('deletePages')?.section, 1);
+    expect(toolById('reversePdf')?.section, 1);
+    expect(toolById('grayscalePdf')?.section, 2);
+    expect(toolById('rubberStamp')?.section, 3);
     expect(toolById('passportPhoto')?.section, 0);
     expect(toolById('cscIdCardMaker')?.section, 0);
     expect(toolById('photoSignJoiner')?.section, 0);
@@ -1600,6 +1605,32 @@ void main() {
     expect(palette, isNotEmpty);
   });
 
+  test('Pro PDF Utility Pack: extractPages, deletePages, reversePdf, grayscalePdf & rubberStamp', () async {
+    final spy = _PdfProSpyBackend();
+    final pdf = [NamedBytes('doc.pdf', Uint8List.fromList([1, 2, 3]))];
+
+    // 1. Extract pages 2, 4
+    await toolById('extractPages')!.run(spy, pdf, {'pages': '2, 4'});
+    expect(spy.lastOrder?.map((o) => o.index).toList(), [1, 3]);
+
+    // 2. Delete pages 1, 3 -> keeps [1, 3] (pages 2 & 4)
+    await toolById('deletePages')!.run(spy, pdf, {'pages': '1, 3'});
+    expect(spy.lastOrder?.map((o) => o.index).toList(), [1, 3]);
+
+    // 3. Reverse 4-page PDF -> [3, 2, 1, 0]
+    await toolById('reversePdf')!.run(spy, pdf, const {});
+    expect(spy.lastOrder?.map((o) => o.index).toList(), [3, 2, 1, 0]);
+
+    // 4. Grayscale toner-saver PDF
+    final grayOuts = await toolById('grayscalePdf')!.run(spy, pdf, {'mode': 'crisp', 'dpi': '1200'});
+    expect(utf8.decode(grayOuts.first.bytes.sublist(0, 5), allowMalformed: true), '%PDF-');
+
+    // 5. CSC Rubber Stamp
+    await toolById('rubberStamp')!.run(spy, pdf, {'stamp': 'PAID', 'corner': 'br', 'pages': 'all'});
+    expect(spy.lastSignItems?.length, 4);
+    expect(spy.lastSignImages?.containsKey('stamp'), isTrue);
+  });
+
   test('QR Studio payload builders, PNG, SVG, and Poster PDF exports work offline', () async {
     expect(buildUrlQrPayload('procsctools.in'), 'https://procsctools.in');
     expect(() => buildUrlQrPayload('   '), throwsA(isA<UserError>()));
@@ -1937,6 +1968,41 @@ class _OrganizeSpyBackend extends _FakeBackend {
   @override
   Future<Uint8List> flipPages(Uint8List pdfBytes, String axis) async {
     lastAxis = axis;
+    return pdfBytes;
+  }
+}
+
+class _PdfProSpyBackend extends _FakeBackend {
+  List<PageOrder>? lastOrder;
+  List<SignItem>? lastSignItems;
+  Map<String, Uint8List>? lastSignImages;
+
+  @override
+  Future<int> pageCount(Uint8List pdfBytes) async => 4;
+
+  @override
+  Future<Uint8List> organizePages(Uint8List pdfBytes, List<PageOrder> order) async {
+    lastOrder = order;
+    return pdfBytes;
+  }
+
+  @override
+  Future<Uint8List> renderPageJpeg(
+    Uint8List pdfBytes,
+    int pageIndex, {
+    int maxWidth = 1000,
+    int quality = 85,
+  }) async =>
+      _samplePng(w: 80, h: 110);
+
+  @override
+  Future<Uint8List> fillAndSign(
+    Uint8List pdfBytes,
+    List<SignItem> items,
+    Map<String, Uint8List> images,
+  ) async {
+    lastSignItems = items;
+    lastSignImages = images;
     return pdfBytes;
   }
 }

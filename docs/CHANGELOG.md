@@ -6,6 +6,10 @@ All notable changes to **ProCscTools** are documented in this file following [Ke
 
 ## [Unreleased]
 ### Added
+- **Pro PDF Utility Pack (`extractPages`, `deletePages`, `reversePdf`, `grayscalePdf`, `rubberStamp` — 51st–55th Live Tools):**
+  - Added pure-Dart grayscale & stamp builders in `pro_csc_tools/packages/pro_csc_core/lib/src/pure_ops.dart` (`buildGrayscalePdfFromJpegs`, `buildRubberStampPng`).
+  - Registered `extractPages` (Sec 1), `deletePages` (Sec 1), `reversePdf` (Sec 1), `grayscalePdf` (Sec 2), and `rubberStamp` (Sec 3) in `pro_csc_tools/packages/pro_csc_core/lib/src/backend.dart` (total **55 live tools**, all 5 workflow-chainable), reusing `parseRanges`, `organizePages`, `renderPageJpeg`, `fillAndSign`, and `SignItem`.
+  - Mapped Dark Red `ToolArtTile` icons in `pro_csc_tools/lib/app/kit.dart` (`extractPages` -> `Mdi.fileDocumentOutline`, `deletePages` -> `Mdi.deleteSweepOutline`, `reversePdf` -> `Mdi.swapHorizontal`, `grayscalePdf` -> `Mdi.imageFilterBlackWhite`, `rubberStamp` -> `Mdi.drawPen`) and added offline `_PdfProSpyBackend` unit tests in `pro_csc_core_test.dart`.
 - **Farmer / Kisan ID Card Maker & Color Picker (`farmerIdCard`, `colorPicker` — 49th–50th Live Tools from `procsc-astro`):**
   - Added pure-Dart engine in `pro_csc_tools/packages/pro_csc_core/lib/src/farmer_color_ops.dart` (`buildFarmerQrPayload`, `renderFarmerIdFrontPng`, `buildFarmerIdPdfBytes`, `rgbToHex`, `parseHexColor`, `rgbToHsl`, `rgbToHsv`, `wcagContrastRatio`, `sampleImagePixelAt`, `extractDominantImagePalette`).
   - Registered `farmerIdCard` and `colorPicker` in `backend.dart` (Section `7` `CSC Utilities`, rounding up to **50 live tools**) and verified unit tests in `pro_csc_core_test.dart`.

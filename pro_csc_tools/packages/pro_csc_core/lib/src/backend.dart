@@ -544,6 +544,88 @@ final List<ToolDef> allTools = [
     noPreview: true,
     run: (_, files, __) async => [ToolOutput('bundle', zipNamedFiles(files), ext: 'zip')],
   ),
+  ToolDef(
+    id: 'extractPages',
+    section: 1,
+    title: 'Extract PDF Pages',
+    desc: 'Pull specific pages or ranges (e.g. 1-3, 5, 8) into a new lossless PDF.',
+    cta: 'Extract pages',
+    doing: 'Extracting pages',
+    input: ToolInputKind.pdf,
+    opts: [
+      TextOpt(
+        'pages',
+        'Pages to extract',
+        '',
+        placeholder: 'e.g. 1-3, 5',
+        fieldKind: FieldKind.pageList,
+        stripPattern: RegExp(r'[^0-9,\-\s]'),
+      ),
+    ],
+    run: (b, files, o) async {
+      final bytes = files.first.bytes;
+      final count = await b.pageCount(bytes);
+      final groups = parseRanges(o.str('pages'), count);
+      final order = <PageOrder>[
+        for (final g in groups)
+          for (final idx in g) PageOrder(index: idx),
+      ];
+      return [ToolOutput('extracted', await b.organizePages(bytes, order))];
+    },
+  ),
+  ToolDef(
+    id: 'deletePages',
+    section: 1,
+    title: 'Delete PDF Pages',
+    desc: 'Remove unwanted cover, instruction, or extra pages cleanly from a PDF.',
+    cta: 'Delete pages',
+    doing: 'Removing pages',
+    input: ToolInputKind.pdf,
+    opts: [
+      TextOpt(
+        'pages',
+        'Pages to remove',
+        '',
+        placeholder: 'e.g. 2, 4-6',
+        fieldKind: FieldKind.pageList,
+        stripPattern: RegExp(r'[^0-9,\-\s]'),
+      ),
+    ],
+    run: (b, files, o) async {
+      final bytes = files.first.bytes;
+      final count = await b.pageCount(bytes);
+      final groups = parseRanges(o.str('pages'), count);
+      final drop = <int>{
+        for (final g in groups) ...g,
+      };
+      if (drop.length >= count) {
+        failUser('Cannot remove all $count pages — keep at least 1 page.');
+      }
+      final order = <PageOrder>[
+        for (var i = 0; i < count; i++)
+          if (!drop.contains(i)) PageOrder(index: i),
+      ];
+      return [ToolOutput('trimmed', await b.organizePages(bytes, order))];
+    },
+  ),
+  ToolDef(
+    id: 'reversePdf',
+    section: 1,
+    title: 'Reverse Page Order',
+    desc: 'Flip scan stacks so last page becomes first and first page becomes last.',
+    cta: 'Reverse PDF',
+    doing: 'Reordering pages',
+    input: ToolInputKind.pdf,
+    run: (b, files, _) async {
+      final bytes = files.first.bytes;
+      final count = await b.pageCount(bytes);
+      if (count <= 0) failUser('This PDF has no pages.');
+      final order = <PageOrder>[
+        for (var i = count - 1; i >= 0; i--) PageOrder(index: i),
+      ];
+      return [ToolOutput('reversed', await b.organizePages(bytes, order))];
+    },
+  ),
 
   // ── 2: Arrange pages ──
   ToolDef(
@@ -708,6 +790,48 @@ final List<ToolDef> allTools = [
       ),
     ],
   ),
+  ToolDef(
+    id: 'grayscalePdf',
+    section: 2,
+    title: 'Grayscale Toner-Saver PDF',
+    desc: 'Convert color PDF pages into crisp B&W or balanced grayscale for clean laser/inkjet printing.',
+    cta: 'Convert to Grayscale',
+    doing: 'Converting pages',
+    input: ToolInputKind.pdf,
+    opts: const [
+      SegOpt(
+        'mode',
+        'Contrast profile',
+        [('crisp', 'High-Contrast B&W'), ('soft', 'Balanced Gray')],
+        'crisp',
+      ),
+      SegOpt(
+        'dpi',
+        'Render clarity',
+        [('1200', 'Standard'), ('1600', 'Print HD')],
+        '1600',
+      ),
+    ],
+    run: (b, files, o) async {
+      final bytes = files.first.bytes;
+      final count = await b.pageCount(bytes);
+      if (count <= 0) failUser('This PDF has no pages.');
+      final maxW = o.intVal('dpi', 1600);
+      final jpgs = <Uint8List>[];
+      for (var i = 0; i < count; i++) {
+        jpgs.add(await b.renderPageJpeg(bytes, i, maxWidth: maxW, quality: 90));
+      }
+      return [
+        ToolOutput(
+          'grayscale',
+          await buildGrayscalePdfFromJpegs(
+            jpgs,
+            highContrast: o.str('mode', 'crisp') == 'crisp',
+          ),
+        ),
+      ];
+    },
+  ),
 
   // ── 3: Fill & mark up ──
   ToolDef(
@@ -856,6 +980,81 @@ final List<ToolDef> allTools = [
         ),
       ),
     ],
+  ),
+  ToolDef(
+    id: 'rubberStamp',
+    section: 3,
+    title: 'CSC Rubber Stamp',
+    desc: 'Place a crisp VERIFIED BY CSC, PAID, APPROVED, or ORIGINAL SEEN official stamp on PDF pages.',
+    cta: 'Apply Stamp',
+    doing: 'Stamping PDF',
+    input: ToolInputKind.pdf,
+    opts: const [
+      SegOpt(
+        'stamp',
+        'Stamp preset',
+        [
+          ('VERIFIED BY CSC', 'VERIFIED'),
+          ('PAID', 'PAID'),
+          ('APPROVED', 'APPROVED'),
+          ('ORIGINAL SEEN', 'ORIGINAL SEEN'),
+          ('ATTESTED', 'ATTESTED'),
+        ],
+        'VERIFIED BY CSC',
+      ),
+      SegOpt(
+        'corner',
+        'Corner',
+        [('tr', 'Top Right'), ('br', 'Bottom Right'), ('tl', 'Top Left'), ('bl', 'Bottom Left')],
+        'tr',
+      ),
+      TextOpt(
+        'subnote',
+        'Center / Date sub-note (optional)',
+        '',
+        placeholder: 'e.g. CSC-UP-441 · 11-12-2026',
+      ),
+      SegOpt(
+        'pages',
+        'Apply to',
+        [('all', 'All pages'), ('first', 'First page')],
+        'all',
+      ),
+    ],
+    run: (b, files, o) async {
+      final bytes = files.first.bytes;
+      final count = await b.pageCount(bytes);
+      if (count <= 0) failUser('This PDF has no pages.');
+      final stampPng = buildRubberStampPng(
+        o.str('stamp', 'VERIFIED BY CSC'),
+        subnote: o.str('subnote'),
+      );
+      final corner = o.str('corner', 'tr');
+      final (nx, ny) = switch (corner) {
+        'tl' => (0.05, 0.05),
+        'bl' => (0.05, 0.84),
+        'br' => (0.67, 0.84),
+        _ => (0.67, 0.05),
+      };
+      final targetPages = o.str('pages', 'all') == 'first'
+          ? [0]
+          : [for (var i = 0; i < count; i++) i];
+      final items = [
+        for (final pIdx in targetPages)
+          SignItem(
+            page: pIdx,
+            kind: 'image',
+            path: 'stamp',
+            x: nx,
+            y: ny,
+            w: 0.28,
+            h: 0.09,
+            angle: -6,
+            opacity: 0.9,
+          ),
+      ];
+      return [ToolOutput('stamped', await b.fillAndSign(bytes, items, {'stamp': stampPng}))];
+    },
   ),
 
   // ── 4: Protect & shrink ──

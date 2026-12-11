@@ -22,7 +22,8 @@
 
 | Module | Live (`v3.0.0`) | Next Target (`v3.1+`) | Notes |
 |---|---|---|---|
-| **50-Tool PDF / Image / QR / ID / CV / PVC / Utility Core** | **Complete** | Add remaining Pro PDF pack (`FEATURES.md`) | Verified via `pro_csc_core_test.dart`; adds `farmerIdCard` and `colorPicker` (`farmer_color_ops.dart`) onto verified 48-tool core |
+| **55-Tool PDF / Image / QR / ID / CV / PVC / Utility Core** | **Complete** | Add remaining Pro PDF & Govt Helpers (`FEATURES.md`) | Verified via `pro_csc_core_test.dart`; adds `extractPages`, `deletePages`, `reversePdf`, `grayscalePdf`, `rubberStamp` onto verified 50-tool core |
+| **Pro PDF Utility Pack (`extractPages`, `deletePages`, `reversePdf`, `grayscalePdf`, `rubberStamp`)** | **Complete** | — | Uses range parser + `organizePages`, luminance grayscale render + `buildGrayscalePdfFromJpegs`, and pure-Dart stamp PNG + `fillAndSign` overlay (all workflow-chainable) |
 | **Farmer ID & Color Picker (`FarmerColorStudioScreen`)** | **Complete** | — | Live 2-mode `FarmerColorStudioScreen` (`Farmer / Kisan ID Card` CR-80 Front+Back PDF & PNG, `Color Picker` HEX/RGB/HSL/HSV + WCAG contrast + Image Eyedropper & 6-color Palette) |
 | **Quick Utility Studio (`QuickUtilitiesScreen`)** | **Complete** | — | Live 3-mode `QuickUtilitiesScreen` (`WhatsApp Direct/Bulk/QR`, `Password & 4/6-digit PIN Generator`, `CPCT/SSC Typing Speed Test`) |
 | **CSC Forms, Affidavit & Payslip Studio (`FormsDocsScreen`)** | **Complete** | — | Live 3-mode `FormsDocsScreen` (`Self Declaration PDF` with Aadhaar mask + signature, `CSC Affidavit Generator` with ₹10–₹100 stamp paper margin, `Salary Slip Maker` in integer paise + Indian words) |

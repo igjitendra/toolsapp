@@ -11,9 +11,9 @@
 | # | Category | Live (`v3.0.0`) | Planned (`v3.1–v4.0`) | Total Target |
 |---|---|---|---|---|
 | 0 | **Capture & ID Photo Studio** | 7 | 3 | 10 |
-| 1 | **Combine & Split PDF** | 8 | 4 | 12 |
-| 2 | **Arrange & Clean PDF Pages** | 6 | 4 | 10 |
-| 3 | **Fill, Stamp & Sign PDF** | 6 | 4 | 10 |
+| 1 | **Combine & Split PDF** | 11 | 1 | 12 |
+| 2 | **Arrange & Clean PDF Pages** | 7 | 3 | 10 |
+| 3 | **Fill, Stamp & Sign PDF** | 7 | 3 | 10 |
 | 4 | **Protect, Shrink & OCR** | 4 | 4 | 8 |
 | 5 | **Convert, Extract & Compare** | 6 | 4 | 10 |
 | 6 | **Automate & Batch Chains** | 1 | 5 | 6 |
@@ -22,11 +22,11 @@
 | 9 | **Govt Form & Portal Helpers** | 4 | 4 | 8 |
 | 10 | **Calculators & Indian Converters** | 1 | 9 | 10 |
 | 11 | **Templates, Makers & Shop Utilities** | 7 | 0 | 7 |
-| — | **TOTAL** | **50** | **61** | **111** |
+| — | **TOTAL** | **55** | **56** | **111** |
 
 ---
 
-## Category 0–7: Current Live 50 Tools (`v3.1+` Verified)
+## Category 0–11: Current Live 55 Tools (`v3.1+` Verified)
 
 *(Exact `id` and `section` match `pro_csc_tools/packages/pro_csc_core/lib/src/backend.dart`.)*
 
@@ -47,18 +47,23 @@
 | 1 | `splitHalf` | Split PDF in Half | `pdf` | PDFBox crop halves / pdfrx | **Live (`v3.0`)** |
 | 1 | `splitSize` | Split PDF by Size | `pdf` | PDFBox size chunker / pdfrx | **Live (`v3.0`)** |
 | 1 | `zip` | PDF to ZIP | `pdf` | `archive` ZIP + JPEG pages | **Live (`v3.0`)** |
+| 1 | `extractPages` | Extract Specific Pages | `pdf` | Range parser + `organizePages` vector extract | **Live (`v3.1`)** |
+| 1 | `deletePages` | Remove Selected Pages | `pdf` | Range complement + `organizePages` vector delete | **Live (`v3.1`)** |
+| 1 | `reversePdf` | Reverse Page Order | `pdf` | Reversed page order via `organizePages` | **Live (`v3.1`)** |
 | 2 | `organize` | Organize Pages | `pdf` | PDFBox page reorder / pdfrx | **Live (`v3.0`)** |
 | 2 | `rotate` | Rotate PDF | `pdf` | PDFBox rotation vector / pdfrx | **Live (`v3.0`)** |
 | 2 | `flip` | Flip PDF | `pdf` | PDFBox matrix transform / pdfrx | **Live (`v3.0`)** |
 | 2 | `nup` | Multiple Pages Per Sheet | `pdf` | PDFBox FormXObject 2/4/6/9/16-up / pdfrx | **Live (`v3.0`)** |
 | 2 | `crop` | Crop & Resize | `pdf` | PDFBox CropBox/MediaBox + Auto-crop OpenCV | **Live (`v3.0`)** |
 | 2 | `removeBlankPages` | Remove Blank Pages | `pdf` | PDFBox + MD5 duplicate + blank detection | **Live (`v3.0`)** |
+| 2 | `grayscalePdf` | Convert PDF to Grayscale | `pdf` | Luminance grayscale render + pure-Dart JPEG PDF | **Live (`v3.1`)** |
 | 3 | `fillSign` | Fill & Sign | `pdf` | PDFBox vector text/draw/image overlay | **Live (`v3.0`)** |
 | 3 | `watermark` | Add Watermark | `pdf` | PDFBox vector rotated text / pdfrx | **Live (`v3.0`)** |
 | 3 | `pageNumbers` | Add Page Numbers | `pdf` | PDFBox margin numbers / pdfrx | **Live (`v3.0`)** |
 | 3 | `redact` | Redact PDF | `pdf` | PDFBox solid black box + safe raster bake | **Live (`v3.0`)** |
 | 3 | `metadata` | Edit PDF Details | `pdf` | PDFBox `PDDocumentInformation` / pure-Dart | **Live (`v3.0`)** |
 | 3 | `qrPdf` | QR Stamp on PDF | `pdf` | PDFBox + ZXing QR / pure-Dart `qr` | **Live (`v3.0`)** |
+| 3 | `rubberStamp` | CSC Shop / Approved Stamp | `pdf` | Pure-Dart stamp PNG + `fillAndSign` overlay | **Live (`v3.1`)** |
 | 4 | `compress` | Compress PDF | `pdf` | PDFBox quality/downscale / pure-Dart | **Live (`v3.0`)** |
 | 4 | `ocr` | OCR Scanned PDF | `pdf` | ML Kit Text Recognition (Android) / Tesseract | **Live (`v3.0`)** |
 | 4 | `unlock` | Remove Password | `pdf` | PDFBox decryption / pdfrx | **Live (`v3.0`)** |
@@ -85,7 +90,7 @@
 
 ---
 
-## Category 0–6 Expansion: 32 Planned Document & Studio Tools (`v3.3 – v4.0`)
+## Category 0–6 Expansion: 27 Planned Document & Studio Tools (`v3.3 – v4.0`)
 
 | Sec | Planned ID | Title | Module Summary | Target Phase |
 |---|---|---|---|---|
@@ -95,15 +100,10 @@
 | 0 | `kbPhotoResizer` | Exam Photo & Sign KB Resizer | Exact px/DPI + target KB (`10–200 KB`) for SSC, UPSC, NTA, IBPS, RRB | `v3.4.0` |
 | 0 | `batchPhotoCompress` | Batch Image Compressor | Bulk JPG/WEBP shrink for multi-doc CSC uploads | `v3.4.0` |
 | 0 | `thumbScanCrop` | Biometric/Thumb Scan Prep | High-contrast thumbprint & left/right hand cropper for portal forms | `v3.4.0` |
-| 1 | `extractPages` | Extract Specific Pages | Pull non-contiguous pages into a clean new PDF | `v3.3.0` |
-| 1 | `deletePages` | Remove Selected Pages | Visual multi-select page deletion | `v3.3.0` |
 | 1 | `insertPdfAt` | Insert PDF / Cover Page | Inject form/cover sheet at page `N` | `v3.3.0` |
-| 1 | `reversePdf` | Reverse Page Order | Flip last-to-first scan stacks | `v3.3.0` |
 | 2 | `bookletMaker` | Booklet / 2-Up Duplex Imposition | Fold-ready saddle-stitch page order | `v3.4.0` |
-| 2 | `grayscalePdf` | Convert PDF to Grayscale | Crisp B&W print preparation (saves toner/ink) | `v3.3.0` |
 | 2 | `deskewPdf` | Auto-Straighten PDF Pages | OpenCV Hough deskew per scanned PDF page | `v3.3.0` |
 | 2 | `addMarginBorder` | Add Margin / Stamp Border | Legal binding margin & frame addition | `v3.4.0` |
-| 3 | `rubberStamp` | CSC Shop / Approved Stamp | Verified/Paid/CSC Center rubber stamp preset onto PDFs | `v3.3.0` |
 | 3 | `headerFooterPdf` | Add Header & Footer | Shop contact, ref ID, date header/footer batch stamp | `v3.4.0` |
 | 3 | `batesNumberPdf` | Bates / Legal File Numbering | Sequential legal case/bundle page prefixing | `v3.4.0` |
 | 3 | `maskAadhaarPdf` | Mask Aadhaar 8-Digit Redact | Auto-detect 12-digit patterns → mask first 8 digits visually + burn black redaction | `v3.3.0` |
