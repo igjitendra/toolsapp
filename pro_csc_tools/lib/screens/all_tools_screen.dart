@@ -70,6 +70,9 @@ class _AllToolsScreenState extends State<AllToolsScreen> {
     'selfDeclaration',
     'cscAffidavit',
     'salarySlip',
+    'whatsappDirect',
+    'passwordGen',
+    'typingTest',
     'workflow',
   };
 

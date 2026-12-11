@@ -182,6 +182,9 @@ const Set<String> _excludedWorkflowIds = {
   'selfDeclaration',
   'cscAffidavit',
   'salarySlip',
+  'whatsappDirect',
+  'passwordGen',
+  'typingTest',
 };
 
 List<ToolDef> workflowStepTools() =>
@@ -1224,5 +1227,38 @@ final List<ToolDef> allTools = [
     doing: 'Generating PDF',
     input: ToolInputKind.images,
     run: (_, __, ___) async => failUser('Open Salary Slip Maker from Tools.'),
+  ),
+  ToolDef(
+    id: 'whatsappDirect',
+    section: 7,
+    title: 'WhatsApp Direct & Bulk',
+    desc:
+        'Chat without saving contact, send CSC Doc Ready/Due templates, generate WhatsApp QR card & bulk broadcast links.',
+    cta: 'Open WhatsApp Tool',
+    doing: 'Building link',
+    input: ToolInputKind.images,
+    run: (_, __, ___) async => failUser('Open WhatsApp Direct & Bulk from Tools.'),
+  ),
+  ToolDef(
+    id: 'passwordGen',
+    section: 7,
+    title: 'Password & PIN Gen',
+    desc:
+        'Cryptographic strong portal passwords, pronounceable passphrases & 4/6-digit ATM/CSC PINs with entropy check.',
+    cta: 'Generate Passwords',
+    doing: 'Generating',
+    input: ToolInputKind.images,
+    run: (_, __, ___) async => failUser('Open Password & PIN Gen from Tools.'),
+  ),
+  ToolDef(
+    id: 'typingTest',
+    section: 7,
+    title: 'CPCT / SSC Typing Test',
+    desc:
+        'Offline timed typing speed test (30s/60s/120s) with live Gross WPM, Net WPM, accuracy % & CSC exam passages.',
+    cta: 'Start Typing Test',
+    doing: 'Testing speed',
+    input: ToolInputKind.images,
+    run: (_, __, ___) async => failUser('Open CPCT / SSC Typing Test from Tools.'),
   ),
 ];

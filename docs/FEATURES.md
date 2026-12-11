@@ -21,12 +21,12 @@
 | 8 | **CSC Billing, Khata & Cashbook** | 0 | 10 | 10 |
 | 9 | **Govt Form & Portal Helpers** | 3 | 5 | 8 |
 | 10 | **Calculators & Indian Converters** | 1 | 9 | 10 |
-| 11 | **Templates, Makers & Shop Utilities** | 3 | 3 | 6 |
-| — | **TOTAL** | **45** | **65** | **110** |
+| 11 | **Templates, Makers & Shop Utilities** | 6 | 0 | 6 |
+| — | **TOTAL** | **48** | **62** | **110** |
 
 ---
 
-## Category 0–7: Current Live 45 Tools (`v3.1+` Verified)
+## Category 0–7: Current Live 48 Tools (`v3.1+` Verified)
 
 *(Exact `id` and `section` match `pro_csc_tools/packages/pro_csc_core/lib/src/backend.dart`.)*
 
@@ -77,6 +77,9 @@
 | 7 | `selfDeclaration` | Self Declaration PDF | `images` | Pure-Dart `forms_docs_ops.dart` (Income, Residence, Age/DOB, Missing Doc, Name Variation Swaghoshna Patra with Aadhaar masking, signature image & A4 PDF) | **Live (`v3.1.0`)** |
 | 7 | `cscAffidavit` | CSC Affidavit Generator | `images` | Pure-Dart `forms_docs_ops.dart` (Name/Address/DOB/Certificate/Passport correction affidavits formatted with ₹10/₹20/₹50/₹100 physical stamp top margin) | **Live (`v3.1.0`)** |
 | 7 | `salarySlip` | Salary Slip Maker | `images` | Pure-Dart `forms_docs_ops.dart` (Strict integer-paise Earnings/Deductions, Indian Crore/Lakh net salary words & Corporate A4 PDF) | **Live (`v3.1.0`)** |
+| 7 | `whatsappDirect` | WhatsApp Direct & Bulk | `images` | Pure-Dart `quick_utility_ops.dart` (No-save `+91` direct link, CSC customer templates, Bold/Italic/Strike formatter, Branded QR PNG & Bulk broadcast list) | **Live (`v3.1.0`)** |
+| 7 | `passwordGen` | Password & PIN Gen | `images` | Pure-Dart `quick_utility_ops.dart` (`Random.secure()` passwords, pronounceable mode, 4/6-digit PINs, entropy bits & 5-item batch list) | **Live (`v3.1.0`)** |
+| 7 | `typingTest` | CPCT / SSC Typing Test | `images` | Pure-Dart `quick_utility_ops.dart` (`30s/60s/120s` live timer, offline CSC/India passages, Gross/Net WPM, accuracy % & best-score tracker) | **Live (`v3.1.0`)** |
 
 ---
 

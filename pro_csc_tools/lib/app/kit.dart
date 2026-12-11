@@ -691,6 +691,9 @@ class ToolArtTile extends StatelessWidget {
       'selfDeclaration' => Mdi.fileDocumentOutline,
       'cscAffidavit' => Mdi.shieldCheckOutline,
       'salarySlip' => Mdi.currencyInr,
+      'whatsappDirect' => Mdi.whatsapp,
+      'passwordGen' => Mdi.shieldCheckOutline,
+      'typingTest' => Mdi.formatText,
       'workflow' => Mdi.tuneVariant,
       _ => Mdi.filePdfBox,
     };

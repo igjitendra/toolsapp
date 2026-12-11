@@ -391,9 +391,9 @@ void main() {
     expect(crop![2], lessThan(0.95));
   });
 
-  test('tool catalog has 45 tools and workflow chains steps', () async {
-    expect(allTools.length, 45);
-    expect(allTools.map((t) => t.id).toSet().length, 45);
+  test('tool catalog has 48 tools and workflow chains steps', () async {
+    expect(allTools.length, 48);
+    expect(allTools.map((t) => t.id).toSet().length, 48);
     expect(toolById('passportPhoto')?.section, 0);
     expect(toolById('cscIdCardMaker')?.section, 0);
     expect(toolById('photoSignJoiner')?.section, 0);
@@ -407,6 +407,9 @@ void main() {
     expect(toolById('selfDeclaration')?.section, 7);
     expect(toolById('cscAffidavit')?.section, 7);
     expect(toolById('salarySlip')?.section, 7);
+    expect(toolById('whatsappDirect')?.section, 7);
+    expect(toolById('passwordGen')?.section, 7);
+    expect(toolById('typingTest')?.section, 7);
     expect(toolById('qrGeneratorStudio')?.section, 5);
 
     final stepsCatalog = workflowStepTools();
@@ -1526,6 +1529,41 @@ void main() {
     expect(summary.netPayableWords, contains('Thirty Five Thousand Eight Hundred Fifty Rupees'));
     final slipPdf = await buildSalarySlipPdfBytes(slip);
     expect(utf8.decode(slipPdf.sublist(0, 5), allowMalformed: true), '%PDF-');
+  });
+
+  test('Quick Utility Studio: WhatsApp links/QR, Password/PIN gen & CPCT Typing metrics work offline', () {
+    expect(toolById('whatsappDirect'), isNotNull);
+    expect(toolById('passwordGen'), isNotNull);
+    expect(toolById('typingTest'), isNotNull);
+
+    // 1. WhatsApp phone normalization, bulk split & branded QR PNG
+    final waUrl = buildWhatsappUrl(rawPhone: '98765-43210', message: 'Ready');
+    expect(waUrl, 'https://wa.me/919876543210?text=Ready');
+    final bulk = buildWhatsappBroadcastLinks('9876543210\ninvalid\n09123456789', message: 'Hi');
+    expect(bulk.valid.length, 2);
+    expect(bulk.invalidCount, 1);
+    final waQr = buildWhatsappQrCardPng(rawPhone: '9876543210', businessName: 'Test CSC');
+    expect(img.decodePng(waQr), isNotNull);
+
+    // 2. Cryptographic password & 6-digit PIN generation
+    final pwd = generatePassword(const PasswordOptions(length: 16));
+    expect(pwd.value.length, 16);
+    expect(pwd.entropyBits, greaterThan(60));
+    final pin = generatePassword(const PasswordOptions(length: 6, pinOnly: true));
+    expect(pin.value, matches(RegExp(r'^\d{6}$')));
+    expect(generatePasswordBatch(const PasswordOptions(), count: 5).length, 5);
+
+    // 3. CPCT / SSC typing test WPM & accuracy
+    const samplePassage = 'The Government of India has launched digital initiatives.';
+    final metrics = evaluateTypingSession(
+      targetText: samplePassage,
+      typedText: 'The Government of India',
+      elapsedSeconds: 30,
+    );
+    expect(metrics.correctChars, 23);
+    expect(metrics.wrongChars, 0);
+    expect(metrics.accuracyPct, closeTo(100.0, 0.01));
+    expect(metrics.netWpm, greaterThan(0));
   });
 
   test('QR Studio payload builders, PNG, SVG, and Poster PDF exports work offline', () async {

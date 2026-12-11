@@ -6,6 +6,10 @@ All notable changes to **ProCscTools** are documented in this file following [Ke
 
 ## [Unreleased]
 ### Added
+- **Quick Utility Studio (`whatsappDirect`, `passwordGen`, `typingTest` — 46th–48th Live Tools from `procsc-astro`):**
+  - Added pure-Dart utilities in `pro_csc_tools/packages/pro_csc_core/lib/src/quick_utility_ops.dart` (`normalizeWhatsappPhone`, `buildWhatsappUrl`, `buildWhatsappBroadcastLinks`, `buildWhatsappQrCardPng`, `generatePassword`, `generatePasswordBatch`, `evaluatePasswordStrength`, `evaluateTypingSession`).
+  - Registered `whatsappDirect`, `passwordGen`, and `typingTest` in `backend.dart` (Section `7` `CSC Utilities`, total `48` live tools) and verified unit tests in `pro_csc_core_test.dart`.
+  - Built native Dark Red 3-mode `QuickUtilitiesScreen` (`quick_utilities_screen.dart`) with top-level isolate QR PNG generation, CSC WhatsApp templates + bulk broadcast links, cryptographic Password/PIN batch generator, and timed CPCT/SSC typing test.
 - **CSC Self Declaration, Affidavit & Salary Slip Studio (`selfDeclaration`, `cscAffidavit`, `salarySlip` — 43rd–45th Live Tools from `procsc-astro`, excluding marriage biodata):**
   - Added pure-Dart PDF engines in `pro_csc_tools/packages/pro_csc_core/lib/src/forms_docs_ops.dart` (`composeSelfDeclarationText`, `buildSelfDeclarationPdfBytes`, `composeAffidavitContent`, `buildAffidavitPdfBytes`, `paiseToIndianWords`, `summarizeSalarySlip`, `buildSalarySlipPdfBytes`) with strict integer-paise salary calculations and WinAnsi-safe PDF rendering.
   - Registered `selfDeclaration`, `cscAffidavit`, and `salarySlip` in `backend.dart` (Section `7` `CSC Utilities`, total `45` live tools) and verified offline tests in `pro_csc_core_test.dart`.

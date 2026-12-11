@@ -22,6 +22,7 @@ import 'screens/passport_photo_screen.dart';
 import 'screens/photo_sign_joiner_screen.dart';
 import 'screens/pvc_print_studio_screen.dart';
 import 'screens/qr_studio_screen.dart';
+import 'screens/quick_utilities_screen.dart';
 import 'screens/resume_builder_screen.dart';
 import 'screens/scanner_screen.dart';
 import 'screens/settings_screen.dart';
@@ -332,6 +333,23 @@ class _MainShell extends StatelessWidget {
             appState: appState,
             initialMode: mode,
             onOpenViewer: (p, n) => _openViewer(context, p, n),
+            onOpenFiles: () => appState.setTab(AppTab.files),
+          ),
+        ),
+      );
+      return;
+    }
+    if (id == 'whatsappDirect' || id == 'passwordGen' || id == 'typingTest') {
+      final mode = switch (id) {
+        'passwordGen' => QuickUtilityMode.password,
+        'typingTest' => QuickUtilityMode.typing,
+        _ => QuickUtilityMode.whatsapp,
+      };
+      Navigator.of(context).push(
+        _smoothSlideRoute(
+          QuickUtilitiesScreen(
+            appState: appState,
+            initialMode: mode,
             onOpenFiles: () => appState.setTab(AppTab.files),
           ),
         ),
